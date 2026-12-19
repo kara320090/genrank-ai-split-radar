@@ -81,7 +81,6 @@ export function analyzeCategorySplit(
     ...s,
     group: classifySurfaceGroup(s),
   }));
-  const surfaceMap = new Map(surfacesWithGroup.map((s) => [s.model_id, s]));
 
   const rows: SplitBrandRow[] = matrix.rows.map((row) => {
     const rankInfo = rankMap.get(row.id);
@@ -148,7 +147,7 @@ export function analyzeCategorySplit(
         best = { row, rate: cell.rate, mentions: cell.mentions, trials: cell.trials };
       }
     }
-    if (best) {
+    if (best && best.mentions > 0) {
       modelLeaders.push({
         model_id: sf.model_id,
         name: sf.name,
@@ -165,7 +164,7 @@ export function analyzeCategorySplit(
   }
 
   // Group leaders
-  const globalRows = rows.filter((r) => r.globalAvgRate !== null);
+  const globalRows = rows.filter((r) => r.globalAvgRate !== null && r.globalAvgRate > 0);
   globalRows.sort((a, b) => (b.globalAvgRate ?? 0) - (a.globalAvgRate ?? 0));
   const globalLeader = globalRows[0]
     ? {
@@ -176,7 +175,7 @@ export function analyzeCategorySplit(
       }
     : null;
 
-  const domesticRows = rows.filter((r) => r.domesticAvgRate !== null);
+  const domesticRows = rows.filter((r) => r.domesticAvgRate !== null && r.domesticAvgRate > 0);
   domesticRows.sort((a, b) => (b.domesticAvgRate ?? 0) - (a.domesticAvgRate ?? 0));
   const domesticLeader = domesticRows[0]
     ? {
@@ -190,7 +189,8 @@ export function analyzeCategorySplit(
   const top1Disagreement =
     globalLeader !== null && domesticLeader !== null && globalLeader.id !== domesticLeader.id;
 
-  const sortedByGap = [...rows].sort((a, b) => Math.abs(b.gapPctPoints) - Math.abs(a.gapPctPoints));
+  const comparable = rows.filter((r) => r.globalAvgRate !== null && r.domesticAvgRate !== null);
+  const sortedByGap = [...comparable].sort((a, b) => Math.abs(b.gapPctPoints) - Math.abs(a.gapPctPoints));
   const biggestGapBrand = sortedByGap[0]
     ? {
         id: sortedByGap[0].id,
@@ -201,7 +201,7 @@ export function analyzeCategorySplit(
     : null;
 
   // Derived Split Score (0..100): combines avg top-5 |gap|, max spread, and top-1 disagreement bonus
-  const top5 = rows.slice(0, 5);
+  const top5 = comparable.slice(0, 5);
   const avgAbsGap = avg(top5.map((r) => Math.abs(r.gapPctPoints))) ?? 0;
   const maxSpread = top5.reduce((m, r) => Math.max(m, r.maxSpreadPctPoints), 0);
   const uniqueLeaders = new Set(modelLeaders.map((l) => l.brandId)).size;
@@ -220,7 +220,10 @@ export function analyzeCategorySplit(
   }
 
   let summaryText = `${matrix.category.name_ko} 분야에서 AI 모델별 언급률을 비교한 결과입니다.`;
-  if (top1Disagreement && globalLeader && domesticLeader) {
+  if (!globalLeader || !domesticLeader || !comparable.length) {
+    verdictLabel = "비교 자료 부족";
+    summaryText = "두 그룹 모두에 언급 자료가 있어야 차이를 계산할 수 있습니다.";
+  } else if (top1Disagreement && globalLeader && domesticLeader) {
     summaryText = `글로벌 AI 1위는 ${globalLeader.name}(${Math.round(globalLeader.rate * 100)}%)이지만, 국내 포털 AI 1위는 ${domesticLeader.name}(${Math.round(domesticLeader.rate * 100)}%)로 1위가 엇갈립니다.`;
   } else if (globalLeader && biggestGapBrand && Math.abs(biggestGapBrand.gapPctPoints) >= 12) {
     const dir = biggestGapBrand.gapPctPoints > 0 ? "글로벌 AI가 더 높게" : "국내 포털 AI가 더 높게";
@@ -229,8 +232,6 @@ export function analyzeCategorySplit(
     summaryText = `주요 AI 모델이 대체로 ${globalLeader.name}(${Math.round(globalLeader.rate * 100)}%)를 최상위로 추천하며 합의도가 높습니다.`;
   }
 
-  // Keep reference to surfaceMap unused warning safe
-  void surfaceMap;
 
   return {
     splitScore,
@@ -265,7 +266,7 @@ export function analyzeCitationProfile(
       })
       .filter((s) => s.responses > 0);
 
-    const totalResponses = segments.reduce((a, b) => a + b.responses, 0);
+    const totalResponses = citations.answers.find((a) => a.model_id === model_id)?.answers ?? 0;
     const withPct = segments
       .map((s) => ({
         ...s,
@@ -311,14 +312,19 @@ export function buildCategoryQuiz(
       explanation: `종합 1위는 ${top1.name} (점수 ${top1.score.toFixed(1)})입니다.`,
       comparisonBars: ranked.map((r) => ({
         label: r.name,
-        valuePct: Math.min(100, Math.round(r.score)),
+        valuePct: r.score,
         group: "global",
       })),
     });
   }
 
   // Q2: Domestic AI (Naver) #1 vs others
-  const naverLeader = split.modelLeaders.find((m) => m.group === "domestic") ?? split.modelLeaders[0];
+  const naverLeader = split.modelLeaders.find((m) => {
+    if (m.group !== "domestic") return false;
+    return split.rows.filter((row) => row.cells.some((c) =>
+      c.model_id === m.model_id && c.trials > 0 && c.rate === m.rate
+    )).length === 1;
+  });
   if (naverLeader) {
     const candidates = split.rows.slice(0, 4);
     const ensureIn = candidates.some((c) => c.id === naverLeader.brandId);
@@ -329,7 +335,7 @@ export function buildCategoryQuiz(
       id: "domestic-top1",
       kind: "model_top1",
       prompt: `${naverLeader.name}가 가장 자주 추천한 1위 브랜드는?`,
-      subtitle: "최근 4주 응답 중 해당 AI 모델의 언급률 기준",
+      subtitle: "표에 포함된 브랜드 중 최근 4주 언급률 기준",
       options: optionRows.map((r) => ({ id: r.id, name: r.name, detail: "후보 브랜드" })),
       correctId: naverLeader.brandId,
       explanation: `${naverLeader.name}에서는 ${naverLeader.brandName}가 ${Math.round(naverLeader.rate * 100)}% (${naverLeader.mentions}/${naverLeader.trials})로 1위입니다.`,
@@ -345,8 +351,8 @@ export function buildCategoryQuiz(
   }
 
   // Q3: Biggest Global vs Domestic gap
-  const gapSorted = [...split.rows].sort((a, b) => Math.abs(b.gapPctPoints) - Math.abs(a.gapPctPoints));
-  if (gapSorted.length >= 3) {
+  const gapSorted = split.rows.filter((r) => r.globalAvgRate !== null && r.domesticAvgRate !== null).sort((a, b) => Math.abs(b.gapPctPoints) - Math.abs(a.gapPctPoints));
+  if (gapSorted.length >= 3 && Math.abs(gapSorted[0].gapPctPoints) > Math.abs(gapSorted[1].gapPctPoints)) {
     const pick = gapSorted.slice(0, 4);
     const topGap = pick[0];
     const dir = topGap.gapPctPoints >= 0 ? "글로벌 AI가 더 우세" : "국내 포털 AI가 더 우세";
@@ -360,11 +366,20 @@ export function buildCategoryQuiz(
       explanation: `${topGap.name}의 격차가 ${Math.abs(topGap.gapPctPoints).toFixed(1)}%p (${dir})로 가장 큽니다.`,
       comparisonBars: pick.map((r) => ({
         label: r.name,
-        valuePct: Math.min(100, Math.round(Math.abs(r.gapPctPoints) * 2)),
+        valuePct: Math.abs(r.gapPctPoints),
         group: r.gapPctPoints >= 0 ? "global" : "domestic",
       })),
     });
   }
 
-  return questions;
+  return questions.map((q) => ({ ...q, options: shuffleOptions(q.options) }));
+}
+
+export function shuffleOptions<T>(items: readonly T[], random: () => number = Math.random): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
 }

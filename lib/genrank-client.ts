@@ -43,6 +43,7 @@ export class GenRankApiError extends Error {
 }
 
 interface CacheEntry {
+  stale: boolean;
   data: unknown;
   etag: string | null;
   fetchedAt: string;
@@ -94,6 +95,7 @@ export class GenRankClient {
   private readonly fetchFn: typeof fetch;
   private readonly nowFn: () => number;
   private readonly cache = new Map<string, CacheEntry>();
+  private limitedUntil = 0;
   private readonly inFlight = new Map<string, Promise<ApiEnvelope<unknown>>>();
 
   constructor(options: GenRankClientOptions = {}) {
@@ -101,8 +103,8 @@ export class GenRankClient {
     this.baseUrl = (options.baseUrl ?? BASE_URL).replace(/\/+$/, "");
     const envTtlSec = Number.parseInt(process.env.GENRANK_CACHE_TTL_SECONDS ?? "", 10);
     this.defaultTtlMs =
-      options.defaultTtlMs ?? (Number.isFinite(envTtlSec) && envTtlSec > 0 ? envTtlSec * 1000 : 15 * 60 * 1000);
-    this.runsTtlMs = options.runsTtlMs ?? 60 * 1000;
+      options.defaultTtlMs ?? (Number.isFinite(envTtlSec) && envTtlSec > 0 ? envTtlSec * 1000 : 6 * 60 * 60 * 1000);
+    this.runsTtlMs = options.runsTtlMs ?? 30 * 60 * 1000;
     this.fetchFn = options.fetchFn ?? fetch;
     this.nowFn = options.nowFn ?? (() => Date.now());
   }
@@ -151,12 +153,20 @@ export class GenRankClient {
     if (cached && cached.expiresAt > now) {
       return {
         mode: "live",
-        stale: false,
+        stale: cached.stale,
         cached: true,
         fetchedAt: cached.fetchedAt,
         quota: cached.quota,
         data: cached.data as T,
       };
+    }
+
+    if (this.limitedUntil > now) {
+      if (cached) {
+        return { mode: "live", cached: true, stale: true, data: cached.data as T,
+          fetchedAt: cached.fetchedAt, quota: cached.quota };
+      }
+      throw new GenRankApiError(429, "RATE_LIMITED", "API 호출 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.", Math.ceil((this.limitedUntil - now) / 1000));
     }
 
     const pending = this.inFlight.get(cacheKey);
@@ -178,6 +188,8 @@ export class GenRankClient {
           method: "GET",
           headers,
           cache: "no-store",
+          redirect: "manual",
+          signal: AbortSignal.timeout(10000),
         });
 
         const quota = extractQuota(res.headers);
@@ -186,6 +198,7 @@ export class GenRankClient {
         if (res.status === 304 && cached) {
           const refreshed: CacheEntry = {
             ...cached,
+            stale: Boolean(staleHeader),
             expiresAt: this.nowFn() + ttlMs,
             quota: quota ?? cached.quota,
           };
@@ -208,6 +221,9 @@ export class GenRankClient {
 
         if (res.status === 429 || res.status === 503) {
           const retryAfter = parseIntHeader(res.headers, "retry-after");
+          if (res.status === 429) {
+            this.limitedUntil = Math.max(this.limitedUntil, this.nowFn() + (retryAfter ?? 60) * 1000);
+          }
           if (cached) {
             return {
               mode: "live",
@@ -249,6 +265,7 @@ export class GenRankClient {
         const data = (await res.json()) as T;
         const fetchedAt = new Date(this.nowFn()).toISOString();
         const entry: CacheEntry = {
+          stale: Boolean(staleHeader),
           data,
           etag: res.headers.get("etag"),
           fetchedAt,
@@ -281,7 +298,7 @@ export class GenRankClient {
         throw new GenRankApiError(
           503,
           "NETWORK_ERROR",
-          err instanceof Error ? err.message : "Failed to reach GenRank API"
+          "GenRank 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요."
         );
       } finally {
         this.inFlight.delete(cacheKey);

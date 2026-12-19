@@ -887,9 +887,9 @@ export function getDemoCitations(key: string): CategoryCitationsResponse | null 
       type,
       by_model: modelIds.map((model_id, idx) => ({
         model_id,
-        responses: arr[idx],
+        responses: Math.min(s.questions - 2, arr[idx]),
         questions: Math.max(1, Math.round(arr[idx] / 2)),
-        answers: arr[idx],
+        answers: s.questions,
       })),
     })),
     domains: s.domains.map((d) => ({
@@ -902,7 +902,7 @@ export function getDemoCitations(key: string): CategoryCitationsResponse | null 
         model_id,
         responses: d.weights[idx],
         questions: Math.max(1, Math.round(d.weights[idx] / 2)),
-        answers: d.weights[idx],
+        answers: s.questions,
       })),
       urls: [
         {

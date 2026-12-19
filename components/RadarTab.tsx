@@ -6,7 +6,7 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   Minus,
-  Info,
+
   Sparkles,
   Globe,
   Compass,
@@ -221,7 +221,7 @@ export function RadarTab({
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                <ScoreGauge score={split.splitScore} verdict={split.verdict} />
+                {split.globalLeader && split.domesticLeader && <ScoreGauge score={split.splitScore} verdict={split.verdict} />}
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
@@ -243,10 +243,11 @@ export function RadarTab({
                   <h2 className="text-xl font-bold leading-snug text-slate-900 sm:text-2xl">
                     {split.summaryText}
                   </h2>
-                  <p className="inline-flex items-center gap-1 text-xs text-slate-500">
-                    <Info className="h-3.5 w-3.5 text-slate-400" />
-                    AI 편향 지수(0~100)는 <strong>파생 지표</strong>이며, GenRank.com 원시 언급률 데이터를 변형 없이 기반으로 산출합니다.
-                  </p>
+                  <details className="text-xs leading-relaxed text-slate-600">
+                    <summary className="cursor-pointer font-semibold text-indigo-700">상위 {split.rows.length}개 브랜드 기준 · 지수 계산 방법</summary>
+                    <p className="mt-2">최근 4주 모델별 언급률을 그룹별로 단순 평균합니다. 공동 1위는 표에서 먼저 나온 브랜드를 대표로 표시합니다.</p>
+                    <p>상위 5개 평균 절대 격차(%p) × 2 + 그룹 1위 차이(22점) + 모델별 1위 다양성(최대 20점) + 최대 모델 간 차이(%p) × 0.25를 반올림해 100점으로 제한합니다. 추천 차이를 설명하는 자체 지표입니다.</p>
+                  </details>
                 </div>
               </div>
 
@@ -439,6 +440,7 @@ export function RadarTab({
                           )}
                         </td>
                         {row.cells.map((c) => {
+                          if (!c.trials) return <td key={c.model_id} className="text-center text-slate-400" title="측정 없음">—</td>;
                           const pct = Math.round(c.rate * 100);
                           return (
                             <td
@@ -454,6 +456,7 @@ export function RadarTab({
                           );
                         })}
                         <td className="rounded-lg bg-slate-50 px-2 py-2 text-center tabular-nums">
+                          {row.globalAvgRate === null || row.domesticAvgRate === null ? "—" : <>
                           <span
                             className={`inline-block rounded-full px-2 py-0.5 text-xs font-bold ${
                               gapAbs < 8
@@ -472,7 +475,7 @@ export function RadarTab({
                               : row.gapPctPoints > 0
                               ? "글로벌 우세"
                               : "국내 우세"}
-                          </div>
+                          </div></>}
                         </td>
                       </tr>
                     );

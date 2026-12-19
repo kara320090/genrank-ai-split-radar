@@ -22,7 +22,7 @@ export function CitationsTab({
 }: CitationsTabProps) {
   const [expandedDomain, setExpandedDomain] = useState<string | null>(null);
 
-  const profile = bundle?.citationProfile ?? null;
+  const profile = bundle?.citations?.week_start ? bundle.citationProfile : null;
 
   return (
     <div className="space-y-6">
@@ -66,56 +66,37 @@ export function CitationsTab({
 
       {!loading && bundle && profile && (
         <>
-          {/* Stacked Horizontal Bar Chart */}
+          {/* Independent rates for overlapping sources */}
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <BookOpen className="h-4 w-4 text-slate-600" />
                 <h3 className="text-base font-bold text-slate-900">
-                  {bundle.category.name_ko} · 모델별 인용 출처 유형 비중
+                  {bundle.category.name_ko} · 모델별 출처 인용률
                 </h3>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {Object.entries(CITATION_TYPE_LABELS).map(([type, label]) => (
-                  <span key={type} className="inline-flex items-center gap-1 text-[11px] text-slate-600">
-                    <span
-                      className="h-2.5 w-2.5 rounded-sm"
-                      style={{
-                        backgroundColor:
-                          CITATION_TYPE_COLORS[type as keyof typeof CITATION_TYPE_COLORS],
-                      }}
-                    />
-                    {label}
-                  </span>
-                ))}
-              </div>
+              <p className="text-xs leading-relaxed text-slate-500">모델별 전체 답변 중 해당 유형을 인용한 비율입니다. 한 답변이 여러 유형을 인용하면 합계가 100%를 넘을 수 있습니다.</p>
             </div>
 
-            <div className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {profile.models.map((m) => (
-                <div key={m.model_id} className="space-y-1.5">
+                <div key={m.model_id} className="space-y-2 rounded-xl border border-slate-200 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-bold text-slate-900">{m.model_name}</span>
                     <span className="text-slate-500 tabular-nums">
-                      주력 출처: <strong className="text-slate-800">{m.dominantLabel}</strong> ({m.dominantSharePct}%)
-                      · 총 {m.totalResponses.toLocaleString()}건
+                      전체 답변 {m.totalResponses.toLocaleString()}건
                     </span>
                   </div>
-                  <div className="flex h-7 w-full overflow-hidden rounded-lg bg-slate-100">
-                    {m.segments.map((seg) => (
-                      <div
-                        key={seg.type}
-                        style={{
-                          width: `${seg.sharePct}%`,
-                          backgroundColor: CITATION_TYPE_COLORS[seg.type] ?? "#94A3B8",
-                        }}
-                        title={`${m.model_name} · ${seg.label}: ${seg.sharePct}% (${seg.responses}건)`}
-                        className="flex items-center justify-center overflow-hidden text-[10px] font-bold text-white transition-all"
-                      >
-                        {seg.sharePct >= 14 ? `${seg.label} ${Math.round(seg.sharePct)}%` : ""}
+                  {m.segments.length === 0 && <p className="text-xs text-slate-500">인용 기록 없음</p>}
+                  {m.segments.map((seg) => (
+                    <div key={seg.type} title={seg.responses + "건 / " + m.totalResponses + "건"} className="grid grid-cols-[5rem_1fr_3rem] items-center gap-2 text-xs">
+                      <span>{seg.label}</span>
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                        <div className="h-full rounded-full" style={{width: seg.sharePct + "%", backgroundColor: CITATION_TYPE_COLORS[seg.type]}} />
                       </div>
-                    ))}
-                  </div>
+                      <span className="text-right font-semibold tabular-nums">{seg.sharePct}%</span>
+                    </div>
+                  ))}
                 </div>
               ))}
             </div>
@@ -174,7 +155,7 @@ export function CitationsTab({
 
                     {isOpen && d.urls.length > 0 && (
                       <div className="mt-3 space-y-1.5 border-t border-slate-200 pt-2.5">
-                        {d.urls.map((u) => (
+                        {d.urls.filter((u) => /^https?:\/\//i.test(u.url)).map((u) => (
                           <a
                             key={u.url}
                             href={u.url}

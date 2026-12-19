@@ -134,3 +134,25 @@ describe("GenRankClient", () => {
     expect(fallback.data.models.length).toBe(DEMO_MODELS.models.length);
   });
 });
+
+it("does not hit the API again during Retry-After", async () => {
+  let now = 1000;
+  const fetchFn = vi.fn()
+    .mockResolvedValueOnce(jsonResponse({}, 429, {"retry-after":"20"}))
+    .mockResolvedValueOnce(jsonResponse(DEMO_MODELS));
+  const client = new GenRankClient({apiKey: "test", fetchFn, nowFn: () => now});
+  await expect(client.getModels()).rejects.toMatchObject({status: 429});
+  await expect(client.getRuns()).rejects.toMatchObject({status: 429, retryAfter: 20});
+  expect(fetchFn).toHaveBeenCalledTimes(1);
+  now += 20001;
+  expect((await client.getModels()).mode).toBe("live");
+});
+
+it("keeps upstream stale flags across concurrent and cached reads", async () => {
+  const fetchFn = vi.fn().mockResolvedValueOnce(jsonResponse(DEMO_MODELS, 200, {"x-genrank-stale":"2026-12-13"}));
+  const client = new GenRankClient({apiKey:"test", fetchFn});
+  const both = await Promise.all([client.getModels(), client.getModels()]);
+  expect(both.every(r => r.stale)).toBe(true);
+  expect((await client.getModels()).stale).toBe(true);
+  expect(fetchFn).toHaveBeenCalledTimes(1);
+});

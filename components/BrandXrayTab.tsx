@@ -26,6 +26,7 @@ export function BrandXrayTab({
 }: BrandXrayTabProps) {
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<EntitySearchItem[]>([]);
+  const [searchMessage, setSearchMessage] = useState("");
   const [searching, setSearching] = useState(false);
   const [overview, setOverview] = useState<ApiEnvelope<EntityOverviewResponse> | null>(null);
   const [loading, setLoading] = useState(false);
@@ -38,29 +39,34 @@ export function BrandXrayTab({
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (trimmed.length < 2) {
-      setSearchResults([]);
-      return;
-    }
+    setSearchResults([]);
+    setSearching(false);
+    setSearchMessage("");
+    if (trimmed.length < 2) return;
+    const controller = new AbortController();
+    const { signal } = controller;
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
-        const res = await fetch(`/api/genrank/entities/search?q=${encodeURIComponent(trimmed)}`);
-        if (!res.ok) return;
+        const res = await fetch("/api/genrank/entities/search?q=" + encodeURIComponent(trimmed), {signal});
+        if (!res.ok) throw new Error("검색 실패");
         const json = (await res.json()) as ApiEnvelope<EntitySearchResponse>;
+        if (signal.aborted) return;
         setSearchResults(json.data.entities ?? []);
+        if (!json.data.entities?.length) setSearchMessage("검색 결과가 없습니다. 다른 이름으로 검색해 보세요.");
       } catch {
-        setSearchResults([]);
+        if (!signal.aborted) setSearchMessage("검색에 실패했습니다. 잠시 후 다시 시도해 주세요.");
       } finally {
-        setSearching(false);
+        if (!signal.aborted) setSearching(false);
       }
-    }, 280);
-    return () => clearTimeout(timer);
+    }, 550);
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [query]);
 
   useEffect(() => {
     const target = activeBrandId ?? quickBrands[0]?.slug ?? quickBrands[0]?.id ?? null;
-    if (!target) return;
+    setOverview(null);
+    if (!target) { setLoading(false); return; }
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -132,6 +138,7 @@ export function BrandXrayTab({
           </div>
         </div>
 
+        {searchMessage && <p role="status" className="mt-3 text-sm text-slate-600">{searchMessage}</p>}
         {query.trim().length >= 2 && searchResults.length > 0 && (
           <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-3">
             {searchResults.map((item) => (
@@ -180,6 +187,7 @@ export function BrandXrayTab({
                   <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                     브랜드 X-Ray
                   </span>
+                  {data.meta.week_start && <span className="text-xs text-slate-500">측정 주 {data.meta.week_start} {overview?.stale ? "· 이전 데이터" : ""}</span>}
                   {data.categories.map((cat) => (
                     <span
                       key={cat.key}
@@ -194,7 +202,7 @@ export function BrandXrayTab({
                   <h2 className="text-2xl font-extrabold text-slate-900">
                     {data.entity.name}
                   </h2>
-                  {data.entity.website && (
+                  {data.entity.website && /^https?:\/\//i.test(data.entity.website) && (
                     <a
                       href={data.entity.website}
                       target="_blank"

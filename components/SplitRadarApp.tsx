@@ -60,6 +60,7 @@ export function SplitRadarApp() {
   useEffect(() => {
     if (!selectedCategoryKey) return;
     let cancelled = false;
+    setCategoryEnv(null);
     setCatLoading(true);
     setCatError(null);
     fetch(`/api/genrank/category/${encodeURIComponent(selectedCategoryKey)}`)
@@ -105,10 +106,11 @@ export function SplitRadarApp() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const mode = categoryEnv?.mode ?? bootstrap?.mode ?? "demo";
+  const mode = categoryEnv?.mode ?? bootstrap?.mode ?? "pending";
   const stale = Boolean(categoryEnv?.stale || bootstrap?.stale);
   const weekStart =
     categoryEnv?.data.rankings?.week_start ??
+    categoryEnv?.data.matrix?.window.to_week ??
     latestRun?.week_start ??
     bootstrap?.data.categories.meta.week_start ??
     null;
@@ -157,6 +159,9 @@ export function SplitRadarApp() {
           </div>
         )}
 
+        {catError && activeTab !== "radar" && activeTab !== "xray" && (
+          <p role="alert" className="mb-4 rounded-xl bg-rose-50 p-4 text-sm text-rose-800">{catError}</p>
+        )}
         {activeTab === "radar" && (
           <RadarTab
             categories={categories}

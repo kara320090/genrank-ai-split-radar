@@ -191,7 +191,7 @@ export interface CitationDomain {
 export interface CategoryCitationsResponse {
   meta: GenRankMeta;
   category: CategoryRef;
-  week_start: string;
+  week_start: string | null;
   weeks: string[];
   answers: CitationAnswerStat[];
   types: CitationTypeStat[];

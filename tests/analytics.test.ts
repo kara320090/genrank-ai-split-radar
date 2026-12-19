@@ -4,6 +4,7 @@ import {
   analyzeCitationProfile,
   buildCategoryQuiz,
   classifySurfaceGroup,
+  shuffleOptions,
 } from "@/lib/analytics";
 import {
   getDemoCitations,
@@ -92,7 +93,7 @@ describe("analyzeCategorySplit", () => {
 });
 
 describe("analyzeCitationProfile", () => {
-  it("computes per-model source shares summing close to 100%", () => {
+  it("uses all model answers as the denominator even when citations overlap", () => {
     const citations = getDemoCitations("services-restaurant-brands")!;
     const profile = analyzeCitationProfile(citations, {
       chatgpt: "ChatGPT",
@@ -101,9 +102,11 @@ describe("analyzeCitationProfile", () => {
 
     expect(profile.models.length).toBe(6);
     for (const m of profile.models) {
-      const sum = m.segments.reduce((a, s) => a + s.sharePct, 0);
-      expect(sum).toBeGreaterThan(99);
-      expect(sum).toBeLessThan(101);
+      const answers = citations.answers.find((a) => a.model_id === m.model_id)!.answers;
+      expect(m.totalResponses).toBe(answers);
+      for (const segment of m.segments) {
+        expect(segment.sharePct).toBe(Number((100 * segment.responses / answers).toFixed(1)));
+      }
     }
     const naver = profile.models.find((m) => m.model_id === "naver-ai-briefing");
     expect(naver?.dominantType).toBe("portal");
@@ -123,4 +126,19 @@ describe("buildCategoryQuiz", () => {
       expect(q.comparisonBars.length).toBeGreaterThanOrEqual(3);
     }
   });
+});
+
+it("shuffles quiz choices without changing official order", () => {
+  const ranks = ["A", "B", "C"];
+  expect(shuffleOptions(ranks, () => 0)).toEqual(["B", "C", "A"]);
+  expect(ranks).toEqual(["A", "B", "C"]);
+});
+
+it("does not turn a missing model group into a quiz answer", () => {
+  const matrix = structuredClone(getDemoMatrix("services-restaurant-brands")!);
+  matrix.surfaces = matrix.surfaces.filter(s => classifySurfaceGroup(s) === "global");
+  const split = analyzeCategorySplit(matrix);
+  expect(split.domesticLeader).toBeNull();
+  expect(split.biggestGapBrand).toBeNull();
+  expect(buildCategoryQuiz("test", null, split)).toEqual([]);
 });

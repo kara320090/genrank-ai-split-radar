@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { shuffleOptions } from "@/lib/analytics";
 import { Trophy, CheckCircle2, XCircle, RotateCcw } from "lucide-react";
 import type { CategoryBundle, CategorySummary } from "@/types/genrank";
 
@@ -19,18 +20,19 @@ export function QuizTab({
   bundle,
   loading,
 }: QuizTabProps) {
-  const questions = bundle?.quizQuestions ?? [];
+  const [questions, setQuestions] = useState<CategoryBundle["quizQuestions"]>([]);
   const [step, setStep] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [score, setScore] = useState(0);
   const [finished, setFinished] = useState(false);
 
   useEffect(() => {
+    setQuestions(bundle?.quizQuestions ?? []);
     setStep(0);
     setSelectedId(null);
     setScore(0);
     setFinished(false);
-  }, [selectedKey]);
+  }, [selectedKey, bundle]);
 
   const current = questions[step] ?? null;
 
@@ -52,6 +54,7 @@ export function QuizTab({
   };
 
   const handleRestart = () => {
+    setQuestions((prev) => prev.map((q) => ({ ...q, options: shuffleOptions(q.options) })));
     setStep(0);
     setSelectedId(null);
     setScore(0);
@@ -72,7 +75,7 @@ export function QuizTab({
           <div>
             <h2 className="text-base font-bold text-slate-900">AI 1위 맞히기 챌린지</h2>
             <p className="text-xs text-slate-500">
-              {bundle?.category.name_ko ?? "카테고리"} 실제 순위·편향 데이터로 3문제를 풀어보세요.
+              {bundle?.category.name_ko ?? "카테고리"} 순위와 언급률로 만든 {questions.length}문제입니다.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -192,7 +195,7 @@ export function QuizTab({
                       <span className="font-semibold text-slate-700">{bar.label}</span>
                       <span className="text-slate-500 tabular-nums">
                         {current.kind === "biggest_gap"
-                          ? `${(bar.valuePct / 2).toFixed(1)}%p`
+                          ? `${bar.valuePct.toFixed(1)}%p`
                           : current.kind === "overall_top1"
                           ? `${bar.valuePct}점`
                           : `${bar.valuePct}%`}
@@ -203,7 +206,7 @@ export function QuizTab({
                         className={`h-full rounded-full ${
                           bar.group === "domestic" ? "bg-emerald-500" : "bg-indigo-600"
                         }`}
-                        style={{ width: `${Math.max(4, Math.min(100, bar.valuePct))}%` }}
+                        style={{ width: `${Math.max(0, Math.min(100, bar.valuePct))}%` }}
                       />
                     </div>
                   </div>
@@ -223,7 +226,7 @@ export function QuizTab({
           )}
 
           <div className="mt-4 text-[11px] text-slate-400">
-            출처: GenRank.com · 실제 측정 데이터 기반 퀴즈
+            출처: GenRank.com · 측정 주 {bundle?.rankings?.week_start ?? bundle?.matrix?.window.to_week}
           </div>
         </section>
       )}
