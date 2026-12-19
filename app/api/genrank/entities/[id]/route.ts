@@ -1,6 +1,6 @@
-import { publicResponse } from "@/lib/public-response";
+import { publicResponse, publicError } from "@/lib/public-response";
 import { NextResponse } from "next/server";
-import { GenRankApiError, getSharedGenRankClient } from "@/lib/genrank-client";
+import { getSharedGenRankClient } from "@/lib/genrank-client";
 
 export const dynamic = "force-dynamic";
 
@@ -23,15 +23,6 @@ export async function GET(
     const env = await client.getEntityOverview(id, "ko");
     return publicResponse(env, env.data.partial?.length ? 0 : 21600);
   } catch (err) {
-    if (err instanceof GenRankApiError) {
-      return NextResponse.json(
-        { error: err.message, code: err.code },
-        { status: err.status }
-      );
-    }
-    return NextResponse.json(
-      { error: "브랜드 상세 정보를 불러오지 못했습니다.", code: "INTERNAL_ERROR" },
-      { status: 500 }
-    );
+    return publicError(err);
   }
 }

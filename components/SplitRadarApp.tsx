@@ -1,5 +1,6 @@
 "use client";
 
+import { requestData } from "@/lib/request";
 import { useEffect, useMemo, useState } from "react";
 import { Radar, Microscope, BookOpen, Gamepad2 } from "lucide-react";
 import type {
@@ -15,21 +16,27 @@ import { QuizTab } from "@/components/QuizTab";
 
 type TabId = "radar" | "xray" | "citations" | "quiz";
 
-export function SplitRadarApp() {
+type InitialData = {
+  bootstrap: ApiEnvelope<BootstrapPayload>;
+  category: ApiEnvelope<CategoryBundle>;
+};
+export function SplitRadarApp({ initial }: { initial: InitialData | null }) {
   const [activeTab, setActiveTab] = useState<TabId>("radar");
-  const [bootstrap, setBootstrap] = useState<ApiEnvelope<BootstrapPayload> | null>(null);
+  const [bootstrap, setBootstrap] = useState<ApiEnvelope<BootstrapPayload> | null>(initial?.bootstrap ?? null);
   const [bootError, setBootError] = useState<string | null>(null);
 
-  const [selectedCategoryKey, setSelectedCategoryKey] = useState<string>("");
-  const [categoryEnv, setCategoryEnv] = useState<ApiEnvelope<CategoryBundle> | null>(null);
+  const [selectedCategoryKey, setSelectedCategoryKey] = useState<string>(initial?.category.data.category.key ?? "");
+  const [categoryEnv, setCategoryEnv] = useState<ApiEnvelope<CategoryBundle> | null>(initial?.category ?? null);
   const [catLoading, setCatLoading] = useState(false);
   const [catError, setCatError] = useState<string | null>(null);
 
   const [selectedBrandId, setSelectedBrandId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (initial) return;
     let cancelled = false;
-    fetch("/api/genrank/bootstrap")
+    const controller = new AbortController();
+    requestData("/api/genrank/bootstrap", controller.signal, setBootError)
       .then(async (res) => {
         if (!res.ok) {
           const body = await res.json().catch(() => null);
@@ -54,16 +61,24 @@ export function SplitRadarApp() {
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, []);
+  }, [initial]);
 
   useEffect(() => {
     if (!selectedCategoryKey) return;
+    if (initial?.category.data.category.key === selectedCategoryKey) {
+      setCategoryEnv(initial.category);
+      setCatError(null);
+      setCatLoading(false);
+      return;
+    }
+    const controller = new AbortController();
     let cancelled = false;
     setCategoryEnv(null);
     setCatLoading(true);
     setCatError(null);
-    fetch(`/api/genrank/category/${encodeURIComponent(selectedCategoryKey)}`)
+    requestData(`/api/genrank/category/${encodeURIComponent(selectedCategoryKey)}`, controller.signal, setCatError)
       .then(async (res) => {
         if (!res.ok) {
           const body = await res.json().catch(() => null);
@@ -84,8 +99,9 @@ export function SplitRadarApp() {
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [selectedCategoryKey]);
+  }, [selectedCategoryKey, initial]);
 
   const categories = bootstrap?.data.categories.categories ?? [];
   const models = bootstrap?.data.models.models ?? [];

@@ -1,5 +1,6 @@
 "use client";
 
+import { requestData } from "@/lib/request";
 import { useEffect, useState } from "react";
 import { Search, ExternalLink, Layers, Users, Link2, TrendingUp } from "lucide-react";
 import type {
@@ -70,7 +71,8 @@ export function BrandXrayTab({
     let cancelled = false;
     setLoading(true);
     setError(null);
-    fetch(`/api/genrank/entities/${encodeURIComponent(target)}`)
+    const controller = new AbortController();
+    requestData(`/api/genrank/entities/${encodeURIComponent(target)}`, controller.signal, setError)
       .then(async (res) => {
         if (!res.ok) {
           const body = await res.json().catch(() => null);
@@ -89,6 +91,7 @@ export function BrandXrayTab({
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [activeBrandId, quickBrands]);
 

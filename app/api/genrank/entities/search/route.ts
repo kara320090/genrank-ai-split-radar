@@ -1,6 +1,6 @@
-import { publicResponse } from "@/lib/public-response";
+import { publicResponse, publicError } from "@/lib/public-response";
 import { NextRequest, NextResponse } from "next/server";
-import { GenRankApiError, getSharedGenRankClient } from "@/lib/genrank-client";
+import { getSharedGenRankClient } from "@/lib/genrank-client";
 
 export const dynamic = "force-dynamic";
 
@@ -18,15 +18,6 @@ export async function GET(req: NextRequest) {
     const env = await client.searchEntities(q, "ko", 10);
     return publicResponse(env, 0);
   } catch (err) {
-    if (err instanceof GenRankApiError) {
-      return NextResponse.json(
-        { error: err.message, code: err.code },
-        { status: err.status }
-      );
-    }
-    return NextResponse.json(
-      { error: "브랜드 검색 중 오류가 발생했습니다.", code: "INTERNAL_ERROR" },
-      { status: 500 }
-    );
+    return publicError(err);
   }
 }
