@@ -197,7 +197,7 @@ export function QuizTab({
                         {current.kind === "biggest_gap"
                           ? `${bar.valuePct.toFixed(1)}%p`
                           : current.kind === "overall_top1"
-                          ? `${bar.valuePct}점`
+                          ? `${bar.valuePct.toFixed(1)}점`
                           : `${bar.valuePct}%`}
                       </span>
                     </div>
@@ -206,7 +206,7 @@ export function QuizTab({
                         className={`h-full rounded-full ${
                           bar.group === "domestic" ? "bg-emerald-500" : "bg-indigo-600"
                         }`}
-                        style={{ width: `${Math.max(0, Math.min(100, bar.valuePct))}%` }}
+                        style={{ width: `${Math.max(0, bar.valuePct) * 100 / Math.max(100, ...current.comparisonBars.map((b) => b.valuePct))}%` }}
                       />
                     </div>
                   </div>

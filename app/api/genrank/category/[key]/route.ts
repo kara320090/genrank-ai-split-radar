@@ -1,3 +1,4 @@
+import { publicResponse } from "@/lib/public-response";
 import { NextResponse } from "next/server";
 import { GenRankApiError, getSharedGenRankClient } from "@/lib/genrank-client";
 import {
@@ -9,7 +10,7 @@ import type { ApiEnvelope, CategoryBundle } from "@/types/genrank";
 
 export const dynamic = "force-dynamic";
 
-const SLUG_RE = /^[a-z0-9-]+$/i;
+const SLUG_RE = /^[a-z0-9_-]+$/i;
 
 export async function GET(
   _req: Request,
@@ -139,5 +140,5 @@ export async function GET(
     },
   };
 
-  return NextResponse.json(payload);
+  return publicResponse(payload, warnings.length ? 0 : 21600);
 }

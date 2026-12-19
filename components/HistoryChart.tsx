@@ -71,7 +71,7 @@ export function HistoryChart({ history, onSelectBrand }: HistoryChartProps) {
                 type="button"
                 onMouseEnter={() => setHoveredEntityId(ent.id)}
                 onMouseLeave={() => setHoveredEntityId(null)}
-                onClick={() => onSelectBrand?.(ent.slug || ent.id)}
+                onClick={() => onSelectBrand?.(ent.id || ent.slug)}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
                   active
                     ? "border-slate-200 bg-slate-50 text-slate-800"

@@ -232,7 +232,7 @@ export interface EntityModelQuestionStat {
   trials: number;
   mentions: number;
   mean_rank: number | null;
-  cited: number;
+  cited: number | null;
 }
 
 export interface EntityQuestionStat {

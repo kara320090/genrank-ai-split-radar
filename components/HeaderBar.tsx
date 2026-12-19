@@ -1,16 +1,15 @@
 "use client";
 
 import { ExternalLink, Radio, AlertTriangle, Database } from "lucide-react";
-import type { QuotaInfo } from "@/types/genrank";
+
 
 interface HeaderBarProps {
   mode: "live" | "demo" | "pending";
   weekStart: string | null;
   stale: boolean;
-  quota?: QuotaInfo;
 }
 
-export function HeaderBar({ mode, weekStart, stale, quota }: HeaderBarProps) {
+export function HeaderBar({ mode, weekStart, stale }: HeaderBarProps) {
   return (
     <header className="sm:sticky sm:top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
@@ -33,11 +32,7 @@ export function HeaderBar({ mode, weekStart, stale, quota }: HeaderBarProps) {
           {mode === "pending" ? null : mode === "live" ? (
             <span
               className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800"
-              title={
-                quota?.dayRemaining !== undefined
-                  ? `일일 남은 할당량: ${quota.dayRemaining}${quota.dayLimit ? `/${quota.dayLimit}` : ""}`
-                  : "GenRank API v2 연동 중"
-              }
+              title="GenRank 주간 측정 자료"
             >
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               GenRank API v2
@@ -49,13 +44,6 @@ export function HeaderBar({ mode, weekStart, stale, quota }: HeaderBarProps) {
               <Database className="h-3.5 w-3.5 text-amber-600" />
               데모 모드
               {weekStart ? <span className="font-normal text-amber-700">· 샘플 {weekStart}</span> : null}
-            </span>
-          )}
-
-          {mode === "live" && quota?.dayRemaining !== undefined && (
-            <span className="hidden rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600 tabular-nums sm:inline-flex">
-              오늘 잔여 {quota.dayRemaining.toLocaleString()}
-              {quota.dayLimit ? `/${quota.dayLimit.toLocaleString()}` : ""}건
             </span>
           )}
 

@@ -64,7 +64,7 @@ export function BrandXrayTab({
   }, [query]);
 
   useEffect(() => {
-    const target = activeBrandId ?? quickBrands[0]?.slug ?? quickBrands[0]?.id ?? null;
+    const target = activeBrandId ?? quickBrands[0]?.id ?? quickBrands[0]?.slug ?? null;
     setOverview(null);
     if (!target) { setLoading(false); return; }
     let cancelled = false;
@@ -119,12 +119,12 @@ export function BrandXrayTab({
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-xs font-medium text-slate-400">추천 브랜드:</span>
             {quickBrands.slice(0, 6).map((b) => {
-              const active = data?.entity.id === b.id || data?.entity.slug === b.slug;
+              const active = data?.entity.id === b.id;
               return (
                 <button
                   key={b.id}
                   type="button"
-                  onClick={() => onSelectBrand(b.slug || b.id)}
+                  onClick={() => onSelectBrand(b.id || b.slug)}
                   className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
                     active
                       ? "border-[#0F172A] bg-[#0F172A] text-white"
@@ -146,7 +146,7 @@ export function BrandXrayTab({
                 key={item.id}
                 type="button"
                 onClick={() => {
-                  onSelectBrand(item.slug || item.id);
+                  onSelectBrand(item.id || item.slug);
                   setQuery("");
                   setSearchResults([]);
                 }}
@@ -346,7 +346,7 @@ export function BrandXrayTab({
                       <button
                         key={c.id}
                         type="button"
-                        onClick={() => onSelectBrand(c.slug || c.id)}
+                        onClick={() => onSelectBrand(c.id || c.slug)}
                         className="group block w-full text-left"
                       >
                         <div className="mb-1 flex items-center justify-between text-xs">

@@ -1,3 +1,4 @@
+import { publicResponse } from "@/lib/public-response";
 import { NextResponse } from "next/server";
 import { GenRankApiError, getSharedGenRankClient } from "@/lib/genrank-client";
 import type { ApiEnvelope, BootstrapPayload } from "@/types/genrank";
@@ -25,7 +26,7 @@ export async function GET() {
         categories: categoriesEnv.data,
       },
     };
-    return NextResponse.json(payload);
+    return publicResponse(payload, 1800);
   } catch (err) {
     if (err instanceof GenRankApiError) {
       return NextResponse.json(

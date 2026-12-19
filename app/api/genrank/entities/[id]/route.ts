@@ -1,9 +1,10 @@
+import { publicResponse } from "@/lib/public-response";
 import { NextResponse } from "next/server";
 import { GenRankApiError, getSharedGenRankClient } from "@/lib/genrank-client";
 
 export const dynamic = "force-dynamic";
 
-const ID_RE = /^[a-z0-9_-]+$/i;
+const ID_RE = /^[\p{L}\p{M}\p{N}_-]+$/u;
 
 export async function GET(
   _req: Request,
@@ -20,7 +21,7 @@ export async function GET(
   const client = getSharedGenRankClient();
   try {
     const env = await client.getEntityOverview(id, "ko");
-    return NextResponse.json(env);
+    return publicResponse(env, env.data.partial?.length ? 0 : 21600);
   } catch (err) {
     if (err instanceof GenRankApiError) {
       return NextResponse.json(

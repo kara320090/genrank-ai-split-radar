@@ -112,7 +112,7 @@ export function RadarTab({
       .filter(
         (c) =>
           c.name_ko.toLowerCase().includes(q) ||
-          c.name_en.toLowerCase().includes(q) ||
+          (c.name_en ?? "").toLowerCase().includes(q) ||
           c.key.toLowerCase().includes(q)
       )
       .slice(0, 60);
@@ -261,7 +261,7 @@ export function RadarTab({
                   {split.globalLeader ? (
                     <button
                       type="button"
-                      onClick={() => onInspectBrand(split.globalLeader!.slug || split.globalLeader!.id)}
+                      onClick={() => onInspectBrand(split.globalLeader!.id || split.globalLeader!.slug)}
                       className="mt-1.5 block text-left"
                     >
                       <div className="text-base font-bold text-slate-900 hover:underline">
@@ -284,7 +284,7 @@ export function RadarTab({
                   {split.domesticLeader ? (
                     <button
                       type="button"
-                      onClick={() => onInspectBrand(split.domesticLeader!.slug || split.domesticLeader!.id)}
+                      onClick={() => onInspectBrand(split.domesticLeader!.id || split.domesticLeader!.slug)}
                       className="mt-1.5 block text-left"
                     >
                       <div className="text-base font-bold text-slate-900 hover:underline">
@@ -308,7 +308,7 @@ export function RadarTab({
               <button
                 key={m.model_id}
                 type="button"
-                onClick={() => onInspectBrand(m.brandSlug || m.brandId)}
+                onClick={() => onInspectBrand(m.brandId || m.brandSlug)}
                 className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 text-left shadow-sm transition hover:border-slate-300 hover:shadow"
               >
                 <div className="flex items-center justify-between gap-1">
@@ -428,7 +428,7 @@ export function RadarTab({
                         <td className="rounded-lg bg-slate-50 px-3 py-2.5">
                           <button
                             type="button"
-                            onClick={() => onInspectBrand(row.slug || row.id)}
+                            onClick={() => onInspectBrand(row.id || row.slug)}
                             className="text-left font-bold text-slate-900 hover:text-indigo-700 hover:underline"
                           >
                             {row.name}

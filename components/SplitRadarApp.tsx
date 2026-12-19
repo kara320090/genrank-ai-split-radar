@@ -114,7 +114,6 @@ export function SplitRadarApp() {
     latestRun?.week_start ??
     bootstrap?.data.categories.meta.week_start ??
     null;
-  const quota = categoryEnv?.quota ?? bootstrap?.quota;
 
   const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
     { id: "radar", label: "AI 편향 레이더", icon: <Radar className="h-4 w-4" /> },
@@ -125,7 +124,7 @@ export function SplitRadarApp() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <HeaderBar mode={mode} weekStart={weekStart} stale={stale} quota={quota} />
+      <HeaderBar mode={mode} weekStart={weekStart} stale={stale} />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
         {/* Tabs Navigation */}

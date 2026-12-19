@@ -1,3 +1,4 @@
+import { publicResponse } from "@/lib/public-response";
 import { NextRequest, NextResponse } from "next/server";
 import { GenRankApiError, getSharedGenRankClient } from "@/lib/genrank-client";
 
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest) {
   const client = getSharedGenRankClient();
   try {
     const env = await client.searchEntities(q, "ko", 10);
-    return NextResponse.json(env);
+    return publicResponse(env, 0);
   } catch (err) {
     if (err instanceof GenRankApiError) {
       return NextResponse.json(
