@@ -60,3 +60,30 @@ export function audienceShare(global: number, domestic: number) {
   if (![global,domestic,global+domestic].every(n=>Number.isSafeInteger(n) && n>=0) || global+domestic===0) return null;
   return Math.round(domestic / (global + domestic) * 100);
 }
+
+// A one-sided sensitivity test. Hold every service denominator and the
+// leader fixed. Each eligible missed mention has the same gain per service.
+// Taking the largest gains first minimizes the number of additions.
+export function reversalTest(pair: Pair, mix: number) {
+  const {leader,diff} = simulate(pair,mix);
+  if (!leader) return null;
+  const behind = leader.id === pair.a.id ? pair.b : pair.a;
+  const options = pair.matched.flatMap(({x,y}) => {
+    const cell = behind.id === pair.a.id ? x : y;
+    const n = pair.matched.filter(m => m.x.group === x.group).length;
+    const weight = (x.group === "global" ? 100-mix : mix) / 100;
+    if (!weight || cell.mentions === cell.trials) return [];
+    return [{cell, gain: weight / (n * cell.trials)}];
+  }).sort((a,b) => b.gain - a.gain);
+  let extra = 0, total = 0;
+  const plan = [];
+  for (const {cell,gain} of options) {
+    const count = Math.min(cell.trials-cell.mentions,
+      Math.floor((Math.abs(diff)+EPS-extra) / gain)+1);
+    extra += count*gain;
+    total += count;
+    plan.push({name:cell.name,count,mentions:cell.mentions,trials:cell.trials});
+    if (extra > Math.abs(diff)+EPS) return {behind,total,plan,newGap:(extra-Math.abs(diff))*100};
+  }
+  return null;
+}

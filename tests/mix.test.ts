@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { audienceShare, compare, pairs, route, simulate, source } from "@/lib/mix";
+import { reversalTest, audienceShare, compare, pairs, route, simulate, source } from "@/lib/mix";
 import { meeting } from "@/lib/meeting";
 import type { SplitBrandRow } from "@/types/genrank";
 
@@ -68,4 +68,26 @@ it("converts only valid traffic counts into reproducible whole percentage points
   expect(audienceShare(0,0)).toBeNull();
   expect(audienceShare(2,-1)).toBeNull();
   expect(audienceShare(1.8,6)).toBeNull();
+});
+
+it("requires a strict lead and keeps each service denominator fixed",()=>{
+  const r = reversalTest(pair,0)!;
+  expect(r.total).toBe(61);
+  expect(r.behind.name).toBe("B");
+  expect(r.newGap).toBeCloseTo(1);
+  expect(reversalTest(pair,60)).toBeNull();
+  expect(reversalTest(compare(row("X",[100,100]),b)!,0)).toBeNull();
+});
+it("exhausts the highest marginal gain first and never exceeds missed mentions",()=>{
+  const p = compare(row("X",[98,40,40]),row("Y",[100,60,60]))!;
+  const r = reversalTest(p,50)!;
+  expect(r.plan.map(step=>step.count)).toEqual([2,41]);
+  for(const step of r.plan) expect(step.count+step.mentions).toBeLessThanOrEqual(step.trials);
+});
+it("finds a minimal solution even when trial counts differ",()=>{
+  const x=row("X",[11,10,10]);
+  const y=row("Y",[12,10,1]);
+  y.cells[2].trials=10;
+  expect(reversalTest(compare(x,y)!,50)!.total).toBe(2);
+  expect(reversalTest(compare(y,x)!,50)!.total).toBe(2);
 });

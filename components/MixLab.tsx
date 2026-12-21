@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CalendarPlus, Clipboard, Link2, ArrowUpRight } from "lucide-react";
 import type { CategoryBundle, SplitBrandRow } from "@/types/genrank";
-import { audienceShare, compare, pairs, percent, route, simulate, source, type Pair } from "@/lib/mix";
+import { reversalTest, audienceShare, compare, pairs, percent, route, simulate, source, type Pair } from "@/lib/mix";
 import { meeting } from "@/lib/meeting";
 
 type Props = { bundle: CategoryBundle; detail: string[]; demo: boolean };
@@ -64,8 +64,11 @@ export function MixLab({bundle, detail, demo}: Props) {
   const week = matrix.window.to_week;
   const swing = pair.cross;
   const threshold = swing === null ? "비중을 바꿔도 우열이 뒤집히지 않습니다."
-    : "국내 포털 비중 약 " + swing.toFixed(1) + "%에서 동률입니다. 그보다 높으면 " +
-      (pair.d[0] > pair.d[1] ? a.name : b.name) + " 우세입니다.";
+    : "약 " + swing.toFixed(1) + "%에서 동률 · 그 아래는 " + (pair.d[0]>pair.d[1]?b.name:a.name) + " 우세";
+  const test = reversalTest(pair,mix);
+  const fragile = test ? test.behind.name + " 언급이 최소 " + test.total +
+    "건 더 있었다면 순서가 바뀝니다." : diff && Math.abs(diff)>1e-10 ?
+    "뒤진 브랜드의 미언급을 모두 언급으로 바꿔도 역전할 수 없습니다." : "현재는 동률입니다.";
   const driver = decisive[0];
   const evidence = Math.abs(driver.points) < 1e-8 ? "현재 비중에서 차이를 만드는 서비스가 없습니다."
     : "격차에 가장 크게 기여한 곳은 " + driver.x.name + "입니다. " +
@@ -74,7 +77,7 @@ export function MixLab({bundle, detail, demo}: Props) {
     (demo ? "[예시] " : "") + category.name_ko + " · " + matrix.window.from_week + " ~ " + week + " 측정 주",
     "국내 포털 AI " + mix + "% / 글로벌 AI " + (100-mix) + "% 가정 · " + line,
     a.name + " " + percent(scores[0]) + " / " + b.name + " " + percent(scores[1]),
-    threshold, evidence, "다음 회의에서 같은 비중으로 격차와 질문별 언급 내역을 다시 확인하세요.",
+    "국내 포털 비중 기준 · " + threshold, evidence, "가상 검산 · " + fragile, "다음 회의에서 같은 비중으로 격차와 질문별 언급 내역을 다시 확인하세요.",
     "그룹 내 서비스별 동일 가중치 적용. 가상 언급률이며 공식 순위 및 실제 점유율과 다릅니다.",
     "출처: GenRank.com " + source("c",category.key),
     ...[a,b].map(r => r.name+" "+source("e",r.slug))
@@ -118,10 +121,16 @@ export function MixLab({bundle, detail, demo}: Props) {
     <div className="experiment">
       <section>
         <p className="eyebrow">01 / 채널 비중 실험　·　{category.name_ko}</p>
-        <h2>어느 쪽이 더 자주 <br/>언급될까요?</h2>
-        <p className="hint">주간 회의 전, 고객의 AI 이용 비중을 가정해 보세요.</p>
+        <h2>{swing === null ? <>이용 비중을 바꿔도<br/>결과가 같을까요?</> : <>국내 포털 {Math.floor(swing)+1}%부터<br/><span className={pair.d[0]>pair.d[1]?"tone0":"tone1"}>{pair.d[0]>pair.d[1]?a.name:b.name}</span> 우세</>}</h2>
+        <p className="hint">우리 고객이 쓰는 AI 비중을 바꿔 두 브랜드의 언급률을 비교하세요.</p>
         {select(a,b,0)}{select(b,a,1)}
         <div className="result" aria-live="polite"><strong>{line}</strong><p>{threshold}</p></div>
+        <details className="stress">
+          <summary>{fragile}</summary>
+          <p>현재 비중에서 앞선 브랜드와 시도 횟수를 고정하고, 뒤진 브랜드가 빠진 응답을 언급으로 바꾸는 가정입니다. 영향이 큰 응답부터 더하며 동률은 역전으로 세지 않습니다.</p>
+          {test && <><ul>{test.plan.map(step=><li key={step.name}>{step.name} · {step.mentions}/{step.trials} → {step.mentions+step.count}/{step.trials} (가정)</li>)}</ul>
+          <p>바뀐 격차는 {test.newGap.toFixed(2)}%p입니다. 가능한 한 가지 조합이며, 실제 응답을 수정하지 않습니다.</p></>}
+        </details>
       </section>
       <section className="chart">
         <div className="axis"><span>가중 언급률</span><span>측정 주 {matrix.window.from_week} – {week}</span></div>

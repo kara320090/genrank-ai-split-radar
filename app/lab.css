@@ -106,3 +106,17 @@
 .traffic input {display:block;padding:8px;width:100%;border:1px solid #acbeb5;border-radius:4px}
 .traffic button {flex-shrink:0;background:var(--pine);padding:9px 12px;color:white;border-radius:4px}
 .traffic p {font-size:13px}
+
+.plot>div {width:max-content;white-space:nowrap;text-align:right}
+.stress {margin-top:14px;font-size:14px;line-height:1.6}
+.stress summary {cursor:pointer;color:var(--pine);font-weight:750;text-decoration:underline;text-underline-offset:4px}
+.stress p,.stress ul {padding-top:8px}
+.lab h2 {font-size:clamp(32px,3.4vw,46px)}
+@media(max-width:760px){
+ .lab h2 br {display:block}
+ .lab h2 {font-size:29px}
+ .plot>div {font-size:11px}
+ .chart .axis {gap:5px}
+ .steps button {min-height:40px}
+ .toolbar nav a {min-height:36px;display:inline-flex;align-items:center}
+}
