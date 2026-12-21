@@ -11,7 +11,7 @@ interface HeaderBarProps {
 
 export function HeaderBar({ mode, weekStart, stale }: HeaderBarProps) {
   return (
-    <header className="sm:sticky sm:top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header className="z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F172A] text-white shadow-sm">
@@ -19,11 +19,11 @@ export function HeaderBar({ mode, weekStart, stale }: HeaderBarProps) {
           </div>
           <div>
             <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
-              AI 편향 레이더
+              <a href="/">AI 편향 레이더</a>
               <span className="ml-2 text-xs font-medium text-slate-400">AI Split Radar</span>
             </h1>
             <p className="text-xs text-slate-500">
-              글로벌 AI vs 국내 포털 AI의 브랜드 추천 격차·출처 해부기
+              AI 이용 비중에 따른 브랜드 언급률 실험
             </p>
           </div>
         </div>

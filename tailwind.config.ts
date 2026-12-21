@@ -10,7 +10,7 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: [
-          "Pretendard",
+          "Pretendard Variable", "Pretendard",
           "Apple SD Gothic Neo",
           "Noto Sans KR",
           "Malgun Gothic",

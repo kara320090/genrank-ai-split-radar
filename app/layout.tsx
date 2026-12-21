@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
+import "./lab.css";
 
 export const metadata: Metadata = {
   title: "AI 편향 레이더 | GenRank.com API v2 기반 AI 추천 격차·출처 분석",
@@ -14,7 +16,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ko">
-      <body className="min-h-screen bg-[#F8FAFC] font-sans text-[#0F172A] antialiased">
+      <body className="min-h-screen bg-[#f7f8f4] font-sans text-[#0F172A] antialiased">
         {children}
       </body>
     </html>

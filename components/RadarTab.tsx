@@ -1,4 +1,5 @@
 "use client";
+import {source,route} from "@/lib/mix";
 
 import { useMemo, useState } from "react";
 import {
@@ -259,7 +260,7 @@ export function RadarTab({
                     글로벌 AI 1위
                   </div>
                   {split.globalLeader ? (
-                    <button
+                    <><button
                       type="button"
                       onClick={() => onInspectBrand(split.globalLeader!.id || split.globalLeader!.slug)}
                       className="mt-1.5 block text-left"
@@ -270,7 +271,7 @@ export function RadarTab({
                       <div className="text-xs font-semibold text-indigo-700 tabular-nums">
                         평균 언급률 {Math.round(split.globalLeader.rate * 100)}%
                       </div>
-                    </button>
+                    </button> <a className="ref" href={source("e",split.globalLeader.slug)} target="_blank" rel="noopener noreferrer">브랜드 원문 ↗</a></>
                   ) : (
                     <div className="mt-1.5 text-xs text-slate-400">데이터 없음</div>
                   )}
@@ -282,7 +283,7 @@ export function RadarTab({
                     국내 포털 AI 1위
                   </div>
                   {split.domesticLeader ? (
-                    <button
+                    <><button
                       type="button"
                       onClick={() => onInspectBrand(split.domesticLeader!.id || split.domesticLeader!.slug)}
                       className="mt-1.5 block text-left"
@@ -293,7 +294,7 @@ export function RadarTab({
                       <div className="text-xs font-semibold text-emerald-700 tabular-nums">
                         평균 언급률 {Math.round(split.domesticLeader.rate * 100)}%
                       </div>
-                    </button>
+                    </button> <a className="ref" href={source("e",split.domesticLeader.slug)} target="_blank" rel="noopener noreferrer">브랜드 원문 ↗</a></>
                   ) : (
                     <div className="mt-1.5 text-xs text-slate-400">데이터 없음</div>
                   )}
@@ -305,8 +306,8 @@ export function RadarTab({
           {/* 6 AI Model Leaders Strip */}
           <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             {split.modelLeaders.map((m) => (
-              <button
-                key={m.model_id}
+              <div key={m.model_id}><button
+
                 type="button"
                 onClick={() => onInspectBrand(m.brandId || m.brandSlug)}
                 className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 text-left shadow-sm transition hover:border-slate-300 hover:shadow"
@@ -322,7 +323,7 @@ export function RadarTab({
                     {Math.round(m.rate * 100)}% ({m.mentions}/{m.trials})
                   </div>
                 </div>
-              </button>
+              </button> <a className="ref" href={source("e",m.brandSlug)} target="_blank" rel="noopener noreferrer">브랜드 원문 ↗</a></div>
             ))}
           </section>
 
@@ -426,13 +427,12 @@ export function RadarTab({
                           )}
                         </td>
                         <td className="rounded-lg bg-slate-50 px-3 py-2.5">
-                          <button
-                            type="button"
-                            onClick={() => onInspectBrand(row.id || row.slug)}
+                          <a href={route("brand",row.id || row.slug)}
                             className="text-left font-bold text-slate-900 hover:text-indigo-700 hover:underline"
                           >
                             {row.name}
-                          </button>
+                          </a>{" "}
+                          <a className="ref" href={source("e",row.slug)} target="_blank" rel="noopener noreferrer">원문 ↗</a>
                           {row.score !== null && (
                             <div className="text-[11px] text-slate-500 tabular-nums">
                               공식 점수 {row.score.toFixed(1)}

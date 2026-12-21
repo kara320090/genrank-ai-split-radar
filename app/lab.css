@@ -1,0 +1,108 @@
+:root {--pine:#123a32;--sea:#00735e;--coral:#bb401b;--line:#d7dfd8}
+.shell,.notice {max-width:1176px;margin:auto;padding:0 28px;color:#142e29;word-break:keep-all;overflow-wrap:anywhere}
+.toolbar,.toolbar nav,.axis,.actions,.pick,.pick label,.steps,.tools {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.toolbar {border-bottom:1px solid #bfcfc6;flex-wrap:wrap;padding:12px 0}
+.toolbar nav {gap:26px}
+.toolbar nav a {font-size:15px;color:#50655f;font-weight:600;padding:6px 0}
+.toolbar nav a[aria-current] {font-weight:850;color:var(--pine);box-shadow:0 2px var(--sea)}
+.toolbar label,.sourcebar,.hint,.evidence details {color:#536862;font-size:14px}
+.toolbar select {background:transparent;color:var(--pine);max-width:220px;font-weight:700;margin-left:10px;padding:6px}
+.sourcebar {margin:14px 0;font-size:13px;text-align:right}
+.sourcebar a:hover,.toolbar nav a:hover {color:var(--sea);text-decoration:underline}
+.lab,.question {font-variant-numeric:tabular-nums}
+.experiment {display:grid;grid-template-columns:42% 1fr;gap:6%;padding:24px 0 36px}
+.experiment>section {min-width:0}
+.eyebrow {font-weight:780;font-size:14px;color:var(--sea);letter-spacing:.03em}
+.lab h2,.question h2,.notice h2 {font-size:clamp(34px,4vw,53px);font-weight:820;line-height:1.13;letter-spacing:-.055em;margin:15px 0}
+.experiment section:first-child>.hint {margin-bottom:24px}
+.hint {line-height:1.65}
+.pick {border-top:1px solid var(--line);padding:13px 0;gap:5px}
+.tone0 {color:var(--sea)}
+.tone1 {color:var(--coral)}
+.pick label {flex:1;min-width:0;gap:6px}
+.pick select {width:100%;min-width:0;background:transparent;font-size:20px;font-weight:750;cursor:pointer;padding:5px 0}
+.pick b {font-size:13px;border:1.5px solid currentColor;border-radius:50%;width:26px;line-height:23px;flex-shrink:0;text-align:center}
+.pick strong {font-size:25px;letter-spacing:-.04em;min-width:108px;text-align:right}
+.result {border-top:2px solid var(--pine);padding-top:16px}
+.result strong {font-size:23px;letter-spacing:-.03em}
+.result p {margin-top:5px;font-size:16px}
+.chart {padding:20px 26px 20px;background:#edf2ec;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+.axis {font-size:13px;color:#536862}
+.axis strong {color:var(--pine);font-size:15px}
+.plot {position:relative;margin:16px 12px 6px 46px;height:214px}
+.plot svg {width:100%;height:100%;overflow:visible}
+.plot>div {position:absolute;right:calc(100% + 9px);top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;font-size:12px;color:#546861}
+.pin {position:absolute;width:14px;height:14px;transform:translate(-50%,-50%);border-radius:50%;background:currentColor;border:2px solid white}
+.pin.tone1 {border-radius:1px;transform:translate(-50%,-50%) rotate(45deg);width:12px;height:12px}
+.rail {margin-left:34px}
+.rail input {display:block;width:100%;height:30px;accent-color:var(--pine);cursor:ew-resize}
+.steps {margin:17px 0;justify-content:flex-start;flex-wrap:wrap;gap:7px}
+.steps button,.tools button {font-size:14px;font-weight:650;padding:9px 14px;border:1px solid #acbeb5;border-radius:6px}
+.steps button:hover,.steps [aria-pressed=true] {background:var(--pine);color:white;border-color:var(--pine)}
+.actions {background:var(--pine);color:white;padding:26px 30px;gap:26px}
+.actions .eyebrow {color:#98e7ca;margin-bottom:7px}
+.actions>div:first-child {max-width:500px}
+.tools {flex-shrink:0;gap:8px}
+.tools button {display:flex;align-items:center;gap:6px;border-color:#74978e;min-height:44px}
+.tools button:last-child,.tools button:hover {background:#acf1ce;color:#12382c;border-color:#acf1ce}
+.tools svg {width:16px;height:16px}
+.lab>[role=status]:not(:empty),.lab>.hint {padding:12px 0}
+.evidence {margin:48px 0 20px}
+.evidence h3 {font-size:26px;margin-bottom:10px;font-weight:770;letter-spacing:-.04em}
+.evidence a,.ref,.notice a,.notice button {color:var(--sea);font-weight:650;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.ref {font-size:12px}
+.evidence table {width:100%;margin:20px 0 10px;text-align:right;font-size:15px;table-layout:fixed}
+.evidence th:first-child {width:37%;text-align:left}
+.evidence th,.evidence td {border-bottom:1px solid var(--line);padding:12px 6px}
+.evidence thead {background:#e8eee8}
+.evidence details {margin:16px 0}
+.evidence summary {font-weight:700;cursor:pointer}
+.notice {padding:55px 22px;line-height:2}
+.notice h2 {font-size:26px}
+@media(max-width:1000px) {
+ .tools {flex-wrap:wrap;flex-shrink:1}
+ .actions {flex-direction:column;align-items:start;gap:16px}
+ .actions>div:first-child {max-width:none}
+ .experiment {grid-template-columns:44% 1fr;gap:4%}
+ .chart {padding:16px}
+ .steps button {font-size:13px;padding:8px 10px}
+}
+@media(max-width:760px) {
+ .shell {padding:0 16px}
+ .experiment {display:block;padding:6px 0 20px}
+ .toolbar {gap:8px}
+ .toolbar nav {width:100%;gap:8px;flex-wrap:wrap}
+ .toolbar nav a {font-size:13px}
+ .toolbar label {font-size:13px}
+ .sourcebar {text-align:left;font-size:12px}
+ .lab h2 {font-size:32px;margin:9px 0}
+ .lab h2 br {display:none}
+ .experiment section:first-child>.hint {margin-bottom:14px}
+ .pick {padding:7px 0}
+ .pick select,.result strong {font-size:19px}
+ .pick strong {font-size:22px;min-width:90px}
+ .result {padding-top:10px}
+ .result p {font-size:15px}
+ .chart {margin-top:18px;padding:14px 12px}
+ .axis,.chart .hint {font-size:12px}
+ .axis strong {font-size:13px}
+ .plot {height:145px;margin-left:38px}
+ .rail {margin-left:26px}
+ .steps {gap:5px;margin:13px 0}
+ .steps button {padding:9px 7px;font-size:12px}
+ .actions {padding:20px 16px}
+ .tools {justify-content:flex-start}
+ .tools button {font-size:13px;padding:8px 10px}
+ .evidence table {font-size:12px}
+ .evidence th,.evidence td {padding:10px 3px}
+ .evidence th:first-child {width:31%}
+ .evidence h3 {font-size:22px}
+}
+
+.traffic {font-size:14px;color:var(--pine);margin:0 0 12px}
+.traffic summary {font-weight:750;cursor:pointer}
+.traffic form {display:flex;gap:10px;margin:10px 0;align-items:flex-end}
+.traffic label {min-width:0}
+.traffic input {display:block;padding:8px;width:100%;border:1px solid #acbeb5;border-radius:4px}
+.traffic button {flex-shrink:0;background:var(--pine);padding:9px 12px;color:white;border-radius:4px}
+.traffic p {font-size:13px}

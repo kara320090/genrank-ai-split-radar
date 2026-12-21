@@ -1,4 +1,5 @@
 "use client";
+import {source} from "@/lib/mix";
 
 import { useEffect, useState } from "react";
 import { shuffleOptions } from "@/lib/analytics";
@@ -20,7 +21,7 @@ export function QuizTab({
   bundle,
   loading,
 }: QuizTabProps) {
-  const [questions, setQuestions] = useState<CategoryBundle["quizQuestions"]>([]);
+  const [questions, setQuestions] = useState<CategoryBundle["quizQuestions"]>(bundle?.quizQuestions ?? []);
   const [step, setStep] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [score, setScore] = useState(0);
@@ -226,7 +227,7 @@ export function QuizTab({
           )}
 
           <div className="mt-4 text-[11px] text-slate-400">
-            출처: GenRank.com · 측정 주 {bundle?.rankings?.week_start ?? bundle?.matrix?.window.to_week}
+            <a className="ref" href={source("c",selectedKey)} target="_blank" rel="noopener noreferrer">출처: GenRank.com ↗</a> · 측정 주 {bundle?.rankings?.week_start ?? bundle?.matrix?.window.to_week}
           </div>
         </section>
       )}

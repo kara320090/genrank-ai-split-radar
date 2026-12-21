@@ -1,4 +1,5 @@
 "use client";
+import {source} from "@/lib/mix";
 
 import { useState } from "react";
 import type { CategoryHistoryResponse } from "@/types/genrank";
@@ -66,8 +67,7 @@ export function HistoryChart({ history, onSelectBrand }: HistoryChartProps) {
             const color = LINE_COLORS[idx % LINE_COLORS.length];
             const active = hoveredEntityId === null || hoveredEntityId === ent.id;
             return (
-              <button
-                key={ent.id}
+              <span key={ent.id} className="flex gap-1 items-center"><button
                 type="button"
                 onMouseEnter={() => setHoveredEntityId(ent.id)}
                 onMouseLeave={() => setHoveredEntityId(null)}
@@ -86,7 +86,7 @@ export function HistoryChart({ history, onSelectBrand }: HistoryChartProps) {
                 {ent.current_rank ? (
                   <span className="text-[10px] text-slate-500 tabular-nums">#{ent.current_rank}</span>
                 ) : null}
-              </button>
+              </button><a className="ref" href={source("e",ent.slug)} target="_blank" rel="noopener noreferrer">원문 ↗</a></span>
             );
           })}
         </div>

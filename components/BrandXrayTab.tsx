@@ -1,6 +1,6 @@
 "use client";
 
-import { requestData } from "@/lib/request";
+import { source, route } from "@/lib/mix";
 import { useEffect, useState } from "react";
 import { Search, ExternalLink, Layers, Users, Link2, TrendingUp } from "lucide-react";
 import type {
@@ -13,14 +13,14 @@ import type {
 import { CITATION_TYPE_COLORS, CITATION_TYPE_LABELS } from "@/lib/analytics";
 
 interface BrandXrayTabProps {
-  activeBrandId: string | null;
+  overview: ApiEnvelope<EntityOverviewResponse>;
   onSelectBrand: (idOrSlug: string) => void;
   quickBrands: { id: string; slug: string; name: string }[];
   models: ModelInfo[];
 }
 
 export function BrandXrayTab({
-  activeBrandId,
+  overview,
   onSelectBrand,
   quickBrands,
   models,
@@ -29,10 +29,6 @@ export function BrandXrayTab({
   const [searchResults, setSearchResults] = useState<EntitySearchItem[]>([]);
   const [searchMessage, setSearchMessage] = useState("");
   const [searching, setSearching] = useState(false);
-  const [overview, setOverview] = useState<ApiEnvelope<EntityOverviewResponse> | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
   const modelNameMap: Record<string, string> = {};
   for (const m of models) {
     modelNameMap[m.model_id] = m.name;
@@ -48,56 +44,27 @@ export function BrandXrayTab({
     const { signal } = controller;
     const timer = setTimeout(async () => {
       setSearching(true);
+      const slow = setTimeout(()=>!signal.aborted && setSearchMessage("검색 응답이 늦어지고 있습니다. 잠시 기다려 주세요."),2800);
       try {
         const res = await fetch("/api/genrank/entities/search?q=" + encodeURIComponent(trimmed), {signal});
         if (!res.ok) throw new Error("검색 실패");
         const json = (await res.json()) as ApiEnvelope<EntitySearchResponse>;
         if (signal.aborted) return;
+        setSearchMessage("");
         setSearchResults(json.data.entities ?? []);
         if (!json.data.entities?.length) setSearchMessage("검색 결과가 없습니다. 다른 이름으로 검색해 보세요.");
       } catch {
         if (!signal.aborted) setSearchMessage("검색에 실패했습니다. 잠시 후 다시 시도해 주세요.");
       } finally {
+        clearTimeout(slow);
         if (!signal.aborted) setSearching(false);
       }
     }, 550);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [query]);
 
-  useEffect(() => {
-    const target = activeBrandId ?? quickBrands[0]?.id ?? quickBrands[0]?.slug ?? null;
-    setOverview(null);
-    if (!target) { setLoading(false); return; }
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    const controller = new AbortController();
-    requestData(`/api/genrank/entities/${encodeURIComponent(target)}`, controller.signal, setError)
-      .then(async (res) => {
-        if (!res.ok) {
-          const body = await res.json().catch(() => null);
-          throw new Error(body?.error ?? "브랜드 상세 정보를 불러오지 못했습니다.");
-        }
-        return (await res.json()) as ApiEnvelope<EntityOverviewResponse>;
-      })
-      .then((json) => {
-        if (!cancelled) setOverview(json);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "오류가 발생했습니다.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [activeBrandId, quickBrands]);
-
-  const data = overview?.data ?? null;
-  const maxCoMention = Math.max(1, ...(data?.co_mentions.map((c) => c.answers) ?? [1]));
-
+  const data = overview.data;
+  const maxCoMention = Math.max(1,...data.co_mentions.map(c => c.answers));
   return (
     <div className="space-y-6">
       {/* Search Bar */}
@@ -145,8 +112,8 @@ export function BrandXrayTab({
         {query.trim().length >= 2 && searchResults.length > 0 && (
           <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-3">
             {searchResults.map((item) => (
-              <button
-                key={item.id}
+              <div key={item.id}><button
+
                 type="button"
                 onClick={() => {
                   onSelectBrand(item.id || item.slug);
@@ -164,23 +131,13 @@ export function BrandXrayTab({
                 <span className="text-xs font-semibold text-indigo-700 tabular-nums">
                   {Math.round(item.score_summary.inclusion_rate_4w * 100)}%
                 </span>
-              </button>
+              </button> <a className="ref" href={source("e",item.slug)} target="_blank" rel="noopener noreferrer">브랜드 원문 ↗</a></div>
             ))}
           </div>
         )}
       </section>
 
-      {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-          {error}
-        </div>
-      )}
-
-      {loading && (
-        <div className="h-48 animate-pulse rounded-2xl border border-slate-200 bg-slate-100" />
-      )}
-
-      {!loading && data && (
+      {data && (
         <>
           {/* Entity Header */}
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
@@ -192,12 +149,12 @@ export function BrandXrayTab({
                   </span>
                   {data.meta.week_start && <span className="text-xs text-slate-500">측정 주 {data.meta.week_start} {overview?.stale ? "· 이전 데이터" : ""}</span>}
                   {data.categories.map((cat) => (
-                    <span
+                    <a href={source("c",cat.key)} target="_blank" rel="noopener noreferrer"
                       key={cat.key}
                       className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700 tabular-nums"
                     >
-                      {cat.name_ko} {cat.rank ? `· #${cat.rank}/${cat.total}` : ""}
-                    </span>
+                      {cat.name_ko} {cat.rank ? `· #${cat.rank}/${cat.total}` : ""} ↗
+                    </a>
                   ))}
                 </div>
 
@@ -205,6 +162,7 @@ export function BrandXrayTab({
                   <h2 className="text-2xl font-extrabold text-slate-900">
                     {data.entity.name}
                   </h2>
+                  <a className="ref" href={source("e",data.entity.slug)} target="_blank" rel="noopener noreferrer">GenRank.com 브랜드 원문 ↗</a>
                   {data.entity.website && /^https?:\/\//i.test(data.entity.website) && (
                     <a
                       href={data.entity.website}
@@ -274,10 +232,11 @@ export function BrandXrayTab({
                     </tr>
                   </thead>
                   <tbody>
-                    {data.questions.slice(0, 10).map((q) => (
+                    {data.questions.map((q) => (
                       <tr key={q.slug} className="bg-slate-50">
                         <td className="rounded-l-xl px-3 py-3 font-medium text-slate-900">
-                          {q.text}
+                          <a className="underline" href={route("question",data.entity.id,q.slug)}>{q.text}</a>{" "}
+                          <a className="ref" target="_blank" rel="noopener noreferrer" href={source("q",q.slug)}>질문 원문 ↗</a>
                           <div className="mt-0.5 text-[11px] text-slate-400 tabular-nums">
                             {q.from_week} ~ {q.to_week}
                             {q.mean_rank !== null ? ` · 평균 ${q.mean_rank.toFixed(1)}위` : ""}
@@ -346,8 +305,8 @@ export function BrandXrayTab({
                   {data.co_mentions.slice(0, 8).map((c) => {
                     const pct = Math.round((c.answers / maxCoMention) * 100);
                     return (
-                      <button
-                        key={c.id}
+                      <div key={c.id}><button
+
                         type="button"
                         onClick={() => onSelectBrand(c.id || c.slug)}
                         className="group block w-full text-left"
@@ -366,7 +325,7 @@ export function BrandXrayTab({
                             style={{ width: `${Math.max(6, pct)}%` }}
                           />
                         </div>
-                      </button>
+                      </button> <a className="ref" href={source("e",c.slug)} target="_blank" rel="noopener noreferrer">브랜드 원문 ↗</a></div>
                     );
                   })}
                 </div>
