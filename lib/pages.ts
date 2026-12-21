@@ -3,10 +3,11 @@ import { unstable_cache } from "next/cache";
 import { notFound } from "next/navigation";
 import { loadBootstrap, loadCategory } from "./dashboard";
 import { GenRankApiError, getSharedGenRankClient } from "./genrank-client";
+import {opening} from "./proof";
 import { pairs, route } from "./mix";
 import type { Metadata } from "next";
 
-export const views = { mix: "비중 실험", category: "격차 레이더", brand: "브랜드 X-Ray", sources: "인용 출처", quiz: "1위 퀴즈", question: "질문별 기록" };
+export const views = { proof:"문장 교정", mix: "비중 실험", category: "격차 레이더", brand: "브랜드 X-Ray", sources: "인용 출처", quiz: "1위 퀴즈", question: "질문별 기록" };
 export type View = keyof typeof views;
 export const origin = new URL(process.env.NEXT_PUBLIC_SITE_URL ||
   (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL ? "https://" + process.env.VERCEL_URL :
@@ -25,12 +26,12 @@ const entityData = unstable_cache(async (id: string) => {
 }, ["entity", ...keys], ttl);
 
 export const resolvePage = cache(async (path: string) => {
-  const [name = "mix", key, ...detail] = path.split("/").slice(1).filter(Boolean).map(s=>decodeURIComponent(s));
+  const [name = "proof", key, ...detail] = path.split("/").slice(1).filter(Boolean).map(s=>decodeURIComponent(s));
   const view = name as View;
   const entity = view === "brand" || view === "question";
   if (!Object.hasOwn(views,view) || (path !== "/" && !key) ||
     [key,...detail].some(s => s !== undefined && !/^[\p{L}\p{M}\p{N}_-]{1,160}$/u.test(s)) ||
-    (view === "mix" ? detail.length && (detail.length !== 3 || !/^(100|[1-9]?\d)$/.test(detail[2]))
+    (view === "proof" ? detail.length && (detail.length !== 3 || !["all","most","never"].includes(detail[2])) : view === "mix" ? detail.length && (detail.length !== 3 || !/^(100|[1-9]?\d)$/.test(detail[2]))
      : detail.length !== (view === "question" ? 1 : 0))) notFound();
   const boot = await bootstrap();
   const categories = boot.data.categories.categories;
@@ -49,12 +50,13 @@ export const resolvePage = cache(async (path: string) => {
   const week = brand?.data.meta.week_start ?? bundle.matrix?.window.to_week ?? bundle.rankings?.week_start;
   const label = brand?.data.entity.name ?? selected.name_ko;
   const rows = bundle.splitAnalysis?.rows ?? [];
-  const first = view === "mix" && !detail.length ? pairs(rows)[0] : null;
+  const first = view === "proof" && !detail.length ? opening(rows) : view === "mix" && !detail.length ? pairs(rows)[0] : null;
   const a = first?.a ?? rows.find(r=>r.id === detail[0]);
   const b = first?.b ?? rows.find(r=>r.id === detail[1]);
-  const title = q ? label + " · " + q.text : view === "mix" && a && b ?
+  const title = view === "proof" && a && b ? a.name + " vs " + b.name + " · 보도자료 문장 검산" : q ? label + " · " + q.text : view === "mix" && a && b ?
     a.name + " vs " + b.name + " · 국내 포털 " + (detail[2] ?? "50") + "% 실험" : label + " · " + views[view];
   const description = (week ? week + " 측정 주 · " : "") + label + " " + ({
+    proof:"모든 AI에서 앞선다는 표현을 검산하고, 반례와 측정 범위를 명시한 문장으로 고칩니다.",
     mix:"글로벌 AI와 국내 포털의 이용 비중에 따라 두 브랜드의 언급률이 역전되는 지점을 찾고 회의 일정을 저장하세요.",
     category:"서비스별 언급 횟수와 최근 주간 순위 변화를 비교합니다.",
     brand:"질문별 언급 내역과 함께 거론되는 브랜드, 인용 도메인을 확인하세요.",

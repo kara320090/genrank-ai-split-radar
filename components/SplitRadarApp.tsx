@@ -1,8 +1,10 @@
 "use client";
 
+import {useState} from "react";
 import { useRouter } from "next/navigation";
 import type { PageData } from "@/lib/pages";
 import { source, route } from "@/lib/mix";
+import {Proof} from "./Proof";
 import { MixLab } from "./MixLab";
 import { HeaderBar } from "@/components/HeaderBar";
 import { RadarTab } from "@/components/RadarTab";
@@ -15,6 +17,7 @@ export function SplitRadarApp({page}: {page:PageData}) {
   const {boot,category,brand,view,detail,q,week} = page;
   const {categories} = boot.data.categories;
   const router = useRouter();
+  const [showAll,expand]=useState(false);
   const bundle = category.data;
   const key = bundle.category.key;
   const quick = (bundle.rankings?.rankings ?? bundle.matrix?.rows ?? []).slice(0,6);
@@ -22,7 +25,7 @@ export function SplitRadarApp({page}: {page:PageData}) {
   const inspect = (id:string) => router.push(route("brand",id));
   const props = {categories,selectedKey:key,bundle,loading:false,
     onSelectCategory:(next:string)=>router.push(route(view,next))};
-  const tabs = [["mix","비중 실험"],["category","격차 레이더"],["brand","브랜드 X-Ray"],["sources","인용 출처"],["quiz","1위 퀴즈"]];
+  const tabs = [["proof","문장 교정"],["mix","비중 실험"],["category","격차 레이더"],["brand","브랜드 X-Ray"],["sources","인용 출처"],["quiz","1위 퀴즈"]];
   return (<div className="min-h-screen">
     <HeaderBar mode={category.mode} weekStart={week ?? null} stale={Boolean(category.stale || boot.stale || brand?.stale)} />
     <main className="shell">
@@ -31,14 +34,15 @@ export function SplitRadarApp({page}: {page:PageData}) {
           <a key={id} href={route(id,id==="brand" ? brandId! : key)}
             aria-current={id===(view==="question"?"brand":view) ? "page" : undefined}>{label}</a>)}</nav>
         {!brand && <label>분야
-          <select value={key} onChange={e=>props.onSelectCategory(e.target.value)}>
-            {categories.map(c=><option key={c.key} value={c.key}>{c.name_ko}</option>)}
+          <select onFocus={()=>expand(true)} onPointerDown={()=>expand(true)} value={key} onChange={e=>props.onSelectCategory(e.target.value)}>
+            {(showAll?categories:categories.filter(c=>c.key===key)).map(c=><option key={c.key} value={c.key}>{c.name_ko}</option>)}
           </select>
         </label>}
       </div>
       {!brand && <p className="sourcebar"><a href={source("c",key)} target="_blank" rel="noopener noreferrer">GenRank.com · {bundle.category.name_ko} 원문 ↗</a>
         {week && "　측정 주 " + week}</p>}
       {view !== "category" && !brand && bundle.warnings.length > 0 && <p role="status" className="mb-3 text-sm">{bundle.warnings.join(" ")}</p>}
+      {view === "proof" && <Proof bundle={bundle} detail={detail} demo={category.mode==="demo"}/>}
       {view === "mix" && <MixLab bundle={bundle} detail={detail} demo={category.mode==="demo"}/>}
       {view === "category" && <>
         {!bundle.splitAnalysis?.rows.length && <p role="status" className="notice">모델별 측정 결과가 없습니다. 다른 분야를 선택해 주세요.</p>}

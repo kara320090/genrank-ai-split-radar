@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 import "./lab.css";
+import "./proof.css";
 
 export const metadata: Metadata = {
   title: "AI 편향 레이더 | GenRank.com API v2 기반 AI 추천 격차·출처 분석",

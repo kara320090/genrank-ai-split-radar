@@ -1,0 +1,40 @@
+.proof{color:#212923;font-variant-numeric:tabular-nums;padding-top:10px}
+.proof a{text-decoration:underline;text-underline-offset:3px;color:#12614e;font-weight:650}
+.prooflead,.picks,.proofbuttons,.proofbuttons button{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.prooflead{justify-content:space-between;font-size:14px}
+.prooflead b,.kicker,.rewrite h4{color:#ac3918}
+.proof h2{font-size:clamp(30px,4vw,54px);letter-spacing:-.055em;font-weight:820;line-height:1.16;margin:12px 0 22px}
+.picks{gap:16px;margin:14px 0 22px}
+.picks label{font-size:13px;font-weight:650;color:#546860}
+.picks select{background:transparent;border-bottom:1px solid #8b9e95;padding:9px 16px 9px 6px;margin-left:8px;max-width:209px;color:#172e26;font-weight:740;font-size:16px}
+.paper{display:grid;grid-template-columns:1.3fr 1fr;border-block:2px solid #22352c;background:#fffefa}
+.paper>section{padding:28px 32px;min-width:0}
+.paper h4,.kicker{font-size:14px;font-weight:800;letter-spacing:.03em}
+.paper h3,.proof #shelf h3{font-weight:800;letter-spacing:-.04em;font-size:clamp(24px,2.3vw,34px);line-height:1.42;margin:10px 0 18px}
+.paper mark{background:transparent;color:#ac3918;text-decoration:line-through 2px}
+.paper mark.pass{color:#09684f;text-decoration:underline}
+.verdict{font-weight:780;margin-bottom:5px;font-size:17px}
+.rewrite{border-top:1px solid #bbc9bc;margin:20px 0;padding-top:16px}
+.rewrite p{font-size:19px;font-weight:650;line-height:1.52;margin-top:8px}
+.proofbuttons{gap:8px}
+.proofbuttons button{font-weight:690;font-size:15px;border:1px solid #95a299;min-height:46px;padding:10px 14px;gap:7px;border-radius:5px}
+.proofbuttons .go,.proofbuttons button:hover{background:#103e34;color:#fff}
+.proofbuttons svg{width:17px;height:17px}
+.paper [role=status]:not(:empty){color:#11694c;font-size:14px;margin-top:10px}
+.tape{background:#f2f0e6;border-left:1px dashed #8a998d}
+.tape table{width:100%;table-layout:fixed;text-align:right;font-size:15px;margin:14px 0}
+.tape th:first-child{width:46%;text-align:left}
+.tape td,.tape th{padding:9px 4px;border-bottom:1px dotted #abb0a0}
+.tape .counter{color:#ac3918;font-weight:850;text-decoration:underline;text-decoration-thickness:2px}
+.tape .winner{color:#09684f;font-weight:800}
+.tape p{font-size:13px;color:#516058;line-height:1.55;margin-top:8px}
+#shelf{padding:24px 0}
+#shelf p{margin:8px 0}
+#shelf button{text-decoration:underline;font-size:14px}
+@media(max-width:800px){
+.paper{display:block}.paper>section{padding:20px 14px}.tape{border:0;border-top:1px dashed #8a998d}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:8px}.picks label{min-width:0}.picks select{display:block;max-width:none;width:100%;margin:0;font-size:15px}
+.picks label:last-child{grid-column:span 2}.proofbuttons button{padding:8px 10px;font-size:14px}
+.tape table{font-size:13px}.prooflead{gap:5px;font-size:12px}.proof h2{font-size:29px}.rewrite p{font-size:17px}
+.proofbuttons .go{width:100%;justify-content:center}.proofbuttons button:not(.go){flex:auto;justify-content:center}
+}

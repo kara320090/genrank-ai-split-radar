@@ -23,7 +23,7 @@ export function HeaderBar({ mode, weekStart, stale }: HeaderBarProps) {
               <span className="ml-2 text-xs font-medium text-slate-400">AI Split Radar</span>
             </h1>
             <p className="text-xs text-slate-500">
-              AI 이용 비중에 따른 브랜드 언급률 실험
+              배포 전 홍보 문장을 실제 AI 응답으로 검산합니다
             </p>
           </div>
         </div>

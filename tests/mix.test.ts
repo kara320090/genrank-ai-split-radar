@@ -91,3 +91,21 @@ it("finds a minimal solution even when trial counts differ",()=>{
   expect(reversalTest(compare(x,y)!,50)!.total).toBe(2);
   expect(reversalTest(compare(y,x)!,50)!.total).toBe(2);
 });
+
+import { audit,opening } from "@/lib/proof";
+it("distinguishes a majority, a universal claim and a tie",()=>{
+ const x=row("x",[20,20,20]),y=row("y",[15,18,20]);
+ expect(audit(x,y)?.holds).toBe(false);
+ expect(audit(x,y,"most")?.holds).toBe(true);
+ expect(audit(x,y,"never")?.holds).toBe(true);
+ expect(audit(x,x)).toBeNull();
+ expect(audit(x,row("z",[-1,-1,-1]))).toBeNull();
+});
+it("compares exact fractions and gives a counterexample to a universal statement",()=>{
+ const x=row("x",[20,20,20]), y=row("y",[10,18,10]);
+ y.cells[2].trials=25;
+ const result=opening([x,y])!;
+ expect(result.lost).toBe(1);
+ expect(result.evidence[0].x.model_id).toBe("m2");
+ expect(result.holds).toBe(false);
+});
