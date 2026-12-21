@@ -1,4 +1,5 @@
 "use client";
+import {CopyDesk} from "./CopyDesk";
 import {useEffect,useState} from "react";
 import {audit,opening,citation,proofPath,type Claim} from "@/lib/proof";
 import {source,route} from "@/lib/mix";
@@ -50,7 +51,7 @@ export function Proof({bundle,detail,demo}:{bundle:CategoryBundle;detail:string[
   }
   return <article className="proof">
     <div className="prooflead"><div><b>보도자료 교정실</b>　{period}</div><a href="#shelf">다음 주 검토함 ({saved.length}) ↓</a></div>
-    <h2>배포 전, 한 문장만 검산하세요.</h2>
+    <div className="flex items-center justify-between flex-wrap gap-2"><h2>배포 전, 한 문장만 검산하세요.</h2><a className="desklink" href="#copydesk">내 원고 검산하기 ↓</a></div>
     <div className="picks">{choose(a,0)}{choose(b,1)}
       <label>주장<select value={kind} onChange={e=>change([a.id,b.id,e.target.value])}>
         <option value="all">모든 곳에서 우세</option><option value="most">과반에서 우세</option><option value="never">한 곳도 열세 없음</option>
@@ -87,6 +88,7 @@ export function Proof({bundle,detail,demo}:{bundle:CategoryBundle;detail:string[
         <p>두 브랜드의 유효한 시도가 있는 서비스만 셉니다. 동률은 우세에 포함하지 않습니다. 브랜드 품질이나 전체 AI를 평가하는 수치가 아닙니다.</p>
       </section>
     </div>
+    <CopyDesk rows={rows} period={period} cat={cat.key} example={a.name+", 모든 AI에서 "+b.name+"보다 더 자주 언급됐다."}/>
     <section id="shelf"><h3>다음 주 검토함</h3>
       {then&&<p>{then.week} 기준 · {then.result}<br/>{then.week===week?"같은 측정 주입니다.":then.result===line?"새 측정에서도 우세·동률·열세 수가 같습니다.":"지난번과 결과가 달라졌습니다. 수정안을 다시 확인하세요."}</p>}
       {!saved.length&&<p>‘다음 주 재검토’를 누르면 이 기기에 최근 8개 문장이 남습니다. 다음 측정 주에 다시 열면 이전 결과와 대조합니다.</p>}

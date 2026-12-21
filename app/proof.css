@@ -38,3 +38,42 @@
 .tape table{font-size:13px}.prooflead{gap:5px;font-size:12px}.proof h2{font-size:29px}.rewrite p{font-size:17px}
 .proofbuttons .go{width:100%;justify-content:center}.proofbuttons button:not(.go){flex:auto;justify-content:center}
 }
+
+.copydesk{margin-top:32px;padding-block:18px 26px;border-bottom:1px solid #9aafa1}
+.copydesk h3{font-size:26px;font-weight:820;letter-spacing:-.04em}
+.deskgrid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:20px}
+.deskgrid label{font-size:14px;font-weight:700}
+.deskgrid textarea{display:block;margin:9px 0;width:100%;border:1px solid #96aba0;background:white;padding:16px;border-radius:6px;line-height:1.7}
+.deskgrid p{margin:8px 0;font-size:15px;line-height:1.65}
+.deskgrid button,.desklink{border:1px solid #1b4f3a;border-radius:5px;padding:11px 16px;font-weight:700;font-size:15px;background:#163f33;color:white!important;text-decoration:none!important;display:inline-block}
+.checkline{margin:12px 0;padding:10px 0;border-top:1px solid #afbeb7}
+.checkline b{color:#a03d1b}
+.fixed{white-space:pre-wrap;padding:12px;background:#f0f0e4}
+@media(max-width:800px){
+ .deskgrid{display:block}.deskgrid>div{margin:12px 0}
+ .shell .toolbar nav{display:grid;width:100%;grid-template-columns:repeat(3,1fr);gap:3px 12px}
+ .toolbar nav a{justify-content:center;min-height:36px}
+ .shell .toolbar{gap:4px;padding:6px 0}
+ .prooflead{font-size:12px;gap:6px}
+ .proof .picks{margin:8px 0 12px;gap:4px}
+ .proof .picks label:last-child{display:flex;align-items:center;gap:16px}
+ .picks label:last-child select{width:auto}
+ .proof h2{margin:10px 0;font-size:25px}
+ .paper h3{font-size:22px;line-height:1.35;margin:8px 0}
+ .paper>section{padding:16px 12px}
+ .proof .verdict{font-size:15px}
+ .proof .sourcebar{font-size:12px}
+ .proof .desklink{font-size:13px;padding:8px 10px}
+}
+
+@media(max-width:800px){
+ header>div:first-child{padding-top:10px;padding-bottom:10px;gap:6px}
+ header>div:first-child>div:last-child{gap:5px}
+ header>div:first-child>div:last-child>*{font-size:11px;padding:4px 7px}
+ .shell:has(.proof) .sourcebar{margin:6px 0}
+ .prooflead>div{font-size:11px}
+ .shell:has(.proof) .toolbar nav{display:grid;grid-template-columns:repeat(3,1fr)}
+ .proof .picks label:last-child{grid-column:span 2}
+ .proof .verdict{font-size:14px}
+ .proof h2{font-size:24px}
+}
