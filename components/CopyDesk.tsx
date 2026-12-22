@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useState,useMemo} from "react";
 import type {SplitBrandRow as Brand} from "@/types/genrank";
 import {review,evidenceText,type Decision} from "@/lib/manuscript";
 import {ProofFiles} from "./ProofFiles";
@@ -10,11 +10,11 @@ import {proofPath} from "@/lib/proof";
 import {DraftPlan,PressTest,Experiment} from "./ProofPlan";
 import {StressProof} from "./StressProof";
 
+import {exampleText,publicEdition} from "@/lib/public-example";
 import {PressLink,CheckDownloads} from "./PressDownloads";
 
 export function CopyDesk({rows,period,cat,a,b}:{rows:Brand[];period:string;cat:string;a:Brand;b:Brand}){
- const [sample]=useState(()=>a.name+", 모든 AI에서 "+b.name+"보다 더 자주 언급됐다.\n"+
-   b.name+", "+a.name+" 제치고 압도적 1위!");
+ const [sample]=useState(()=>exampleText(a,b));
  const [text,edit]=useState(sample);
  const [skip,preserve]=useState<Set<number>>(new Set());
  const [actions,decide]=useState<Record<number,Decision>>({});
@@ -39,6 +39,10 @@ export function CopyDesk({rows,period,cat,a,b}:{rows:Brand[];period:string;cat:s
  useEffect(()=>setOrigin(location.origin),[]);
  const html=ready?dispatch(checked,period,cat):null;
  const txt=[pending?"검토 중":"검토 기록",output,"",evidenceText(checked,skip,period,cat,origin)].join("\r\n");
+ const publicPack=useMemo(()=>origin&&cat==="services-restaurant-brands"&&!period.startsWith("[예시]")?
+   publicEdition(rows,period,cat,origin):null,[origin,cat,period,rows]);
+ const isExample=publicPack?.html===html&&publicPack?.txt===txt;
+ const [local,preferLocal]=useState(false);
  function choose(i:number,value:Decision){decide({...actions,[i]:value});reset();}
  function toggle(group:number){
    const next=new Set(skip);
@@ -106,11 +110,13 @@ export function CopyDesk({rows,period,cat,a,b}:{rows:Brand[];period:string;cat:s
      <p>검사 밖 문장 조각 {untouched}개는 직접 확인하세요. 별도 근거는 담당자 기록으로만 표시합니다.</p>
      <div className="docActions">
         {!revised&&<button className="ink" onClick={()=>{revise(true);document.getElementById("corrections")?.scrollIntoView();}}>교정본 보기 ↑</button>}
-        <PressLink content={html} ext="html" title="교정본 + 근거 부록 받기 ↓"/>
+        <PressLink example={isExample&&!local} content={html} ext="html" title="교정본 + 근거 부록 받기 ↓"/>
         <button onClick={copy}>결재용 기록 복사</button>
-        <PressLink content={origin?txt:null} ext="txt" title="내부 기록 TXT ↓"/>
+        <PressLink example={isExample&&!local} content={origin?txt:null} ext="txt" title="내부 기록 TXT ↓"/>
      </div>
      <small>부록은 인쇄 가능한 HTML입니다. 내부 기록에는 제외한 원문도 남습니다.</small>
+     {isExample&&<p>공개 예문과 일치합니다. <button aria-pressed={local} onClick={()=>preferLocal(!local)}>
+       {local?"공개 예문 링크로 전환":"기기용 저장으로 전환"}</button></p>}
      <CheckDownloads html={html} txt={txt}/>
      <p role="status">{status}</p>
      {manual&&<textarea aria-label="복사용 기록" value={manual} readOnly onFocus={e=>e.target.select()}/>}

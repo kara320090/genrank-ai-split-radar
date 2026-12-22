@@ -1,3 +1,4 @@
+import {publicEdition,editionId} from "@/lib/public-example";
 import {it,expect} from "vitest";
 import type {SplitBrandRow as Brand} from "@/types/genrank";
 import {review,evidenceText} from "@/lib/manuscript";
@@ -140,4 +141,13 @@ it("matches both actual file bytes independent of order and OS suffixes",async()
  expect(await compareFiles({...value,txt:"변경"},[page,note])).toBe(false);
  expect(await compareFiles({...value,html:null},[page,note])).toBe(false);
  expect(await compareFiles(value,[page,new File(["원고"],"기록.txt")])).toBe(false);
+});
+
+it("reproduces just the fixed public edition and detects any change",async()=>{
+ const pack=publicEdition(rows,period,"food","https://example.org")!;
+ expect(pack.html).toContain("5번째 정정 예시");
+ expect(pack.html).not.toContain("압도적");
+ expect(pack.txt).toContain("압도적");
+ expect(await editionId(pack.txt)).not.toBe(await editionId(pack.txt+" "));
+ expect(publicEdition([],period,"food","https://example.org")).toBeNull();
 });

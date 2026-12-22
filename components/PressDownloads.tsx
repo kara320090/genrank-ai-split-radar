@@ -2,16 +2,23 @@
 import {useEffect,useRef,useState} from "react";
 import {compareFiles,pressBlob,type PressFiles} from "@/lib/download";
 
-export function PressLink({content,ext,title}:{content:string|null;ext:keyof PressFiles;title:string}){
- const [item,set]=useState<{url:string;value:string}>();
+import {editionId} from "@/lib/public-example";
+export function PressLink({example,content,ext,title}:{example:boolean;content:string|null;ext:keyof PressFiles;title:string}){
+ const filename=ext==="html"?"genrank-press.html":"genrank-internal.txt";
+ const [item,set]=useState<{url:string;value:string;example:boolean}>();
  useEffect(()=>{
    if(content===null){set(undefined);return;}
    const url=URL.createObjectURL(pressBlob(content,ext));
-   set({url,value:content});
-   return ()=>URL.revokeObjectURL(url);
- },[content,ext]);
- if(!item||item.value!==content)return <button className="ink" disabled>{title}</button>;
- return <a className="desklink" download={ext==="html"?"genrank-press.html":"genrank-internal.txt"}
+   let active=true;
+   if(example){
+     editionId(content).then(id=>{
+       if(active)set({url:"/example/"+filename+"?edition="+id,value:content,example});
+     }).catch(()=>{if(active)set({url,value:content,example});});
+   }else set({url,value:content,example});
+   return ()=>{active=false;URL.revokeObjectURL(url);};
+ },[content,ext,example,filename]);
+ if(!item||item.value!==content||item.example!==example)return <button className="ink" disabled>{title}</button>;
+ return <a className="desklink" download={filename}
    href={item.url}>{title}</a>;
 }
 
