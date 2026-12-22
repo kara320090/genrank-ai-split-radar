@@ -25,9 +25,10 @@ export function StressProof({note,period,index,apply}:{note:Note;period:string;i
         {a.name} 오집계 빼기<strong>{left} → {left-1}건</strong></button>
       <button aria-pressed={mode==="restore"} onClick={()=>{select("restore");set(1)}}>
         {b.name} 누락 더하기<strong>{right} → {right+1}건</strong></button>
-      <button aria-pressed={mode==="either"} onClick={()=>{select("either");set(1)}}>매번 둘 중 더 불리한 쪽 선택</button>
+      <button aria-pressed={mode==="either"} onClick={()=>{select("either");set(1)}}>두 오류가 섞였다면?</button>
+      <small>잘못 센 것과 빠뜨린 것이 섞여도 {a.name}가 최소 몇 곳에서 앞서는지 계산해요.</small>
     </div>
-    <p className="oneEdit" aria-live="polite">{mode==="either"?(leftN===rightN?"여기서는 어느 쪽을 고쳐도 같은 효과예요. ":"언급률 차이가 더 많이 줄어드는 쪽을 골라요. "):""}
+    <p className="oneEdit" aria-live="polite">{mode==="either"?(leftN===rightN?"여기서는 빼든 더하든 차이가 1건 줄어요. ":"언급률 차이가 더 많이 줄어드는 쪽을 골라요. "):""}
       1건 예시　{a.name} {left-Number(!first.restore)}/{leftN} vs {b.name} {right+Number(first.restore)}/{rightN}</p>
     <div className="turnpoint" aria-label="표현이 바뀌는 두 경우">
       <button aria-pressed={trial.budget===threshold-1} onClick={()=>set(threshold-1)}>{threshold-1}건까지 · 최소 {point.from}/{n}곳<strong>‘{target}’ 유지</strong></button>

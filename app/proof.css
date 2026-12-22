@@ -218,3 +218,14 @@
 .filecheck:focus-within label{outline:2px solid}
 .filecheck .matched{color:#0e5b42;font-weight:bold}
 @media(max-width:800px){.docActions a{width:100%}.turnpoint strong{font-size:14px}}
+
+.casepick small{grid-column:1/-1;font-size:14px;color:#2b5142;line-height:1.55}
+.quickquiz{margin-top:18px;background:#fffefa;padding:15px;border:1px solid #9cb0a5;border-top:4px solid #17473b;scroll-margin-top:12px}
+.quickquiz h3{font-size:19px;font-weight:780;letter-spacing:-.035em;margin-top:10px}
+.quickquiz p{font-size:14px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere;margin-top:8px}
+.quickquiz small,.getpress small,.getpress a.desklink{display:block}
+.quickquiz small,.getpress small{margin-top:5px}
+.getpress small a{text-decoration:underline}
+.docActions{align-items:flex-start}
+#archive{scroll-margin-top:15px}
+@media(max-width:800px){.quickquiz{order:5}.getpress{width:100%}}

@@ -5,6 +5,7 @@ import {compareFiles,pressBlob,type PressFiles} from "@/lib/download";
 import {editionId} from "@/lib/public-example";
 export function PressLink({example,content,ext,title}:{example:boolean;content:string|null;ext:keyof PressFiles;title:string}){
  const filename=ext==="html"?"genrank-press.html":"genrank-internal.txt";
+ const [request,clicked]=useState("");
  const [item,set]=useState<{url:string;value:string;example:boolean}>();
  useEffect(()=>{
    if(content===null){set(undefined);return;}
@@ -18,8 +19,10 @@ export function PressLink({example,content,ext,title}:{example:boolean;content:s
    return ()=>{active=false;URL.revokeObjectURL(url);};
  },[content,ext,example,filename]);
  if(!item||item.value!==content||item.example!==example)return <button className="ink" disabled>{title}</button>;
- return <a className="desklink" download={filename}
-   href={item.url}>{title}</a>;
+ return <div className="getpress"><a className="desklink" download={example?undefined:filename}
+   onClick={()=>clicked(item.url)} href={item.url}>{title}</a>
+   {request===item.url&&<small role="status">저장 요청 · {filename}<br/>목록에 없으면 <a href="#archive">보관함에 저장하고 열기 ↓</a></small>}
+ </div>;
 }
 
 export function CheckDownloads({html,txt}:PressFiles){

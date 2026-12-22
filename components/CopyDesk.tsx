@@ -2,6 +2,7 @@
 import {useEffect,useState,useMemo} from "react";
 import type {SplitBrandRow as Brand} from "@/types/genrank";
 import {review,evidenceText,type Decision} from "@/lib/manuscript";
+import {HeadlineQuiz} from "./HeadlineQuiz";
 import {ProofFiles} from "./ProofFiles";
 import type {Scenario} from "@/lib/redline";
 import {dispatch} from "@/lib/dispatch";
@@ -80,6 +81,7 @@ export function CopyDesk({rows,period,cat,a,b}:{rows:Brand[];period:string;cat:s
             onChange={e=>choose(i,{mode:"source",reference:e.target.value})}/></label>}
       </div>)}
       </div>
+      {text===sample&&notes.length===1&&<HeadlineQuiz hit={notes[0].hit} period={period} cat={cat}/>}
       <DraftPlan key={text} notes={notes} cat={cat} period={period}/>
     </div>
     <div className="corrections" id="corrections">
@@ -114,7 +116,7 @@ export function CopyDesk({rows,period,cat,a,b}:{rows:Brand[];period:string;cat:s
         <button onClick={copy}>결재용 기록 복사</button>
         <PressLink example={isExample&&!local} content={origin?txt:null} ext="txt" title="내부 기록 TXT ↓"/>
      </div>
-     <small>부록은 인쇄 가능한 HTML입니다. 내부 기록에는 제외한 원문도 남습니다.</small>
+     <small>HTML은 인쇄용, TXT는 제외한 원문까지 담은 내부용입니다. 다운로드 목록에 없으면 아래 보관함에서 두 파일을 저장하고 여세요.</small>
      {isExample&&<p>공개 예문과 일치합니다. <button aria-pressed={local} onClick={()=>preferLocal(!local)}>
        {local?"공개 예문 링크로 전환":"기기용 저장으로 전환"}</button></p>}
      <CheckDownloads html={html} txt={txt}/>
