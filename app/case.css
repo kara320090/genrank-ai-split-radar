@@ -1,0 +1,59 @@
+.room{--red:#a33420;--ink:#192e30;--rule:#b9b5a6;min-height:100vh;background:#eae6da;color:var(--ink);padding:24px 28px 52px;font-family:Pretendard,system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere;line-height:1.55;font-variant-numeric:tabular-nums}
+.casewrap{max-width:1060px;margin:auto}
+.room button,.room select,.room summary{min-height:44px;cursor:pointer;font-weight:690}
+.room :focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.room button:disabled{cursor:default}
+.room a{text-decoration:underline;text-underline-offset:3px}
+.room .mast,.ledgerhead,.casetools{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.room .mast{border-bottom:3px solid;padding-bottom:12px;margin-bottom:26px;font-size:14px}
+.mast strong{display:flex;align-items:center;font-size:23px;letter-spacing:-.05em;gap:12px}
+.mast i{display:block;width:22px;height:22px;border-radius:50%;border:4px solid var(--red);position:relative}
+.mast i:after{content:"";position:absolute;width:12px;height:4px;background:var(--red);right:-10px;bottom:-5px;transform:rotate(45deg)}
+.paper{display:grid;grid-template-columns:1fr 1.08fr;background:#fffdf4;border:1px solid #b6b0a1;box-shadow:0 4px 0 #d6d1c2,0 5px 0 #b6b0a1}
+.brief,.ledger{position:relative;padding:32px 36px}
+.brief{border-right:1px dashed #988e78}
+.serial,.stamp,.inknote{color:var(--red);font-weight:800}
+.serial{letter-spacing:.08em;font-size:14px}
+.brief h1{font-family:Batang,"Noto Serif KR",serif;font-size:clamp(36px,4vw,53px);line-height:1.22;font-weight:800;margin:29px 0 20px;letter-spacing:-.075em}
+.brief p{font-size:18px;max-width:335px;letter-spacing:-.02em}
+.byline,.footnote,.room footer,.room .ledgerhead span{font-size:14px;color:#465653}
+.byline{margin-top:20px}
+.brief .byline{margin-top:42px}
+.stamp{position:absolute;right:24px;top:22px;border:3px double;border-radius:50%;padding:6px 13px;transform:rotate(-13deg);font-size:18px}
+.ledgerhead{font-size:21px;letter-spacing:-.035em}
+.ledger .ledgerhead{border-bottom:2px solid;padding-bottom:11px}
+.room button.clue{display:grid;width:100%;grid-template-columns:34px 1fr auto;align-items:center;min-height:49px;text-align:left;border-bottom:1px solid var(--rule);font-size:16px}
+.clue span{font:14px monospace;color:#675d4e}
+.clue strong{color:var(--red);font-size:15px}
+.clue:enabled:hover{background:#f1e9d4}
+.clue:disabled strong{color:var(--ink);font-size:18px}
+.clue:disabled span{text-decoration:line-through}
+.ballot{padding:22px 0;border-bottom:2px solid}
+.room .plain{font-size:14px;text-decoration:underline}
+.choices,.casetools{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.choices button,.casetools button,.room select,.room .next{padding:7px 14px;border:1px solid #696b62;border-radius:4px;background:#fffdf4}
+.choices button:disabled{background:transparent;color:#5b625b;border-style:dashed}
+.choices button:enabled:hover,.room .cannot:enabled,.room .next{background:var(--ink);color:#fffdf4}
+.room .inknote,.room details,.room .next,.room .footnote{display:block;margin-top:14px}
+.room summary{padding:10px 0}
+.room .ruling h2{font-size:32px;font-weight:800;color:var(--red)}
+.room .ruling p,.room details p{margin:5px 0}
+.room p a{margin-right:8px}
+.casetools{justify-content:flex-start}
+.casetools label{margin-right:auto}
+.room footer{margin-top:20px}
+.printonly{display:none}
+@media(max-width:800px){
+.room{padding:14px 16px 32px}.room .mast{margin-bottom:14px;font-size:12px;padding-bottom:8px}.mast strong{font-size:19px}
+.paper{display:block}.brief,.ledger{padding:18px}.brief{border:0;border-bottom:1px dashed #988e78}
+.brief h1{font-size:clamp(30px,8.8vw,42px);margin:12px 0}.brief p{font-size:16px}.brief .byline{display:none}
+.stamp{right:14px;top:12px;font-size:13px;padding:3px 8px}.serial{font-size:12px}
+.room button.clue{grid-template-columns:24px 1fr auto;font-size:14px;min-height:46px}.clue strong,.clue:disabled strong{font-size:14px}
+.ledgerhead{font-size:18px}.ledger .ledgerhead{padding-bottom:6px}.byline{font-size:12px;margin-top:12px}
+.room .ledgerhead span{font-size:12px}.choices button,.casetools button{font-size:14px;padding:6px 10px}
+.casetools label{width:100%}.room .ruling h2{font-size:24px}}
+@media print{
+.room{background:white;color:black;padding:0;font-size:11pt}.room .casewrap>:not(.printonly){display:none}
+.room .printonly{display:block}.printonly div{break-before:page}.printonly h2{font-weight:bold;font-size:18pt}
+.printonly table{width:100%;margin:12pt 0;font-size:9pt}.printonly td,.printonly th{border:1px solid;padding:4pt;text-align:center}
+.printonly p{margin-top:10pt}}

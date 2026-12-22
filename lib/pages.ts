@@ -53,9 +53,9 @@ export const resolvePage = cache(async (path: string) => {
   const first = view === "proof" && !detail.length ? opening(rows) : view === "mix" && !detail.length ? pairs(rows)[0] : null;
   const a = first?.a ?? rows.find(r=>r.id === detail[0]);
   const b = first?.b ?? rows.find(r=>r.id === detail[1]);
-  const title = view==="proof" && !detail.length ? label+" · 보도자료 교정실과 정정 실험" : view === "proof" && a && b ? a.name + " vs " + b.name + " · 보도자료 문장 검산" : q ? label + " · " + q.text : view === "mix" && a && b ?
+  const title = path==="/" ? "미결 사건부 · AI 언급 기록으로 푸는 교실 추리극" : view==="proof" && !detail.length ? label+" · 보도자료 교정실과 정정 실험" : view === "proof" && a && b ? a.name + " vs " + b.name + " · 보도자료 문장 검산" : q ? label + " · " + q.text : view === "mix" && a && b ?
     a.name + " vs " + b.name + " · 국내 포털 " + (detail[2] ?? "50") + "% 실험" : label + " · " + views[view];
-  const description = (bundle.matrix && ["proof","mix","category"].includes(view) ? periodLabel(bundle.matrix.window)+" · " : week ? week + " 측정 주 · " : "") + label + " " + ({
+  const description = path==="/" ? "미디어 수업 첫 3분, 단서를 하나씩 열어 이름을 밝혀 보세요. 증거 불충분도 정답입니다. 출처: GenRank.com" : (bundle.matrix && ["proof","mix","category"].includes(view) ? periodLabel(bundle.matrix.window)+" · " : week ? week + " 측정 주 · " : "") + label + " " + ({
     proof:"언급이 몇 건 정정돼도 쓸 수 있는 문장을 찾고, 보도자료에 근거 부록을 붙입니다.",
     mix:"글로벌 AI와 국내 포털의 이용 비중에 따라 두 브랜드의 언급률이 역전되는 지점을 찾고 회의 일정을 저장하세요.",
     category:"서비스별 언급 횟수와 최근 주간 순위 변화를 비교합니다.",
