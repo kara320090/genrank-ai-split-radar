@@ -8,6 +8,10 @@
 
 [이번 주 사건 열기](https://genrank-ai-split-radar.vercel.app/) · [외식 원문](https://www.genrank.com/ko-kr/c/services-restaurant-brands)
 
+<img src="docs/desk.jpg" alt="가로로 펼친 사건지와 6개 단서, 처음 남은 후보 15곳" width="72%"> <img src="docs/mobile.jpg" alt="390픽셀에서 한 열로 배치한 사건지" width="18%">
+
+[27초 실제 작동 영상](https://drive.google.com/file/d/1ovlMcMirNq1Q56ERa3aEISnoqFNuDMvZ/view) · [판정 화면 보기](docs/decision.jpg) · [모바일 레이아웃과 인쇄 스타일](app/case.css) · [추리와 판정](components/CaseRoom.tsx) · [최소 조합 검증](tests/cases.test.ts)
+
 ## 종이 한 장에서 시작하는 수업
 
 아이보리 사건지에 먹색 글자, 적갈색 도장과 얇은 절취선을 썼습니다. 데스크톱에서는 좌측 사건·우측 단서, 800px 이하는 한 열로 바뀝니다. 휴대폰 단서 행은 최소 46px입니다.

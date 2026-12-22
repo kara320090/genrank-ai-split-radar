@@ -41,6 +41,7 @@ export function CaseRoom({rows,cat,label,period,week,demo,stale}:Props){
    const text="미결 사건부 "+num(index)+" · "+period+"\n몇 개의 단서로 결론을 낼 수 있을까?\n"+location.origin+path(index);
    try{await navigator.clipboard.writeText(text);say("정답을 뺀 문제 링크를 복사했습니다.");}catch{say(text);}
  }
+ const trail=[pool.length,...opened.map((_,i)=>match(opened.slice(0,i+1)).length)];
  const explain=opened.map(i=>target.cells[i].name+" "+target.cells[i].mentions+"/"+target.cells[i].trials).join(" · ");
  return <main className="room">
   <div className="casewrap">
@@ -67,18 +68,25 @@ export function CaseRoom({rows,cat,label,period,week,demo,stale}:Props){
    <section className="ballot" aria-live="polite">
     <div className="ledgerhead"><b>{solved?"수사 종료":"남은 후보 "+left.length+" / "+pool.length}</b>
       <button className="plain" onClick={()=>start(index)}>처음부터</button></div>
+    {!!opened.length&&<div className="trail" aria-label="단서별 남은 후보 수">
+      {trail.map((size,i)=><span key={i}>{i>0&&<i aria-hidden="true">→</i>}<b>{size}곳</b></span>)}
+    </div>}
     {!solved&&<>
       <p>{opened.length?"열어 본 단서와 모두 일치합니다. 결론을 골라 보세요.":"위에서 AI 하나를 고르면 기록이 다른 후보가 사라집니다."}</p>
-      <div className="choices">{left.map(r=><button key={r.id} disabled={!opened.length} onClick={()=>choose(r.id)}>{r.name}</button>)}
-      <button className="cannot" disabled={!opened.length} onClick={()=>choose("unknown")}>증거 불충분</button></div>
+      <div className="choices">{left.map(r=><button key={r.id} disabled={!opened.length&&best.length>0} onClick={()=>choose(r.id)}>{r.name}</button>)}
+      <button className="cannot" disabled={!opened.length&&best.length>0} onClick={()=>choose("unknown")}>증거 불충분</button></div>
       {pick&&<strong className="inknote">{!complete?"아직 제외할 수 있는 후보가 있어요. 다른 단서도 열어 보세요.":!right&&truth.length>1?"모든 단서를 봐도 같은 기록이 남습니다. 하나로 단정할 수 있을까요?":"한 후보만 남았습니다. 그 이름을 선택하세요."}</strong>}
     </>}
     {solved&&<div className="ruling">
      <h2>{truth.length>1?"증거 불충분":target.name+"의 기록입니다"}</h2>
      <p>{truth.map(brand)}　{truth.length>1?"모든 서비스의 언급 횟수와 시도 수가 같습니다. 이 자료로는 이름을 구별할 수 없습니다.":"남은 모든 후보를 검산했습니다."}</p>
+     <p>{period} · {catLink}</p>
      <p>내가 연 단서 {opened.length}개 · 최소 {best.length}개</p>
      <p>가장 짧은 경로　{best.map(i=>target.cells[i].name).join(" → ")||"단서 없이도 같은 기록"}</p>
      <p>{1<<target.cells.length}가지 조합을 모두 확인했습니다. 최소 경로로도 {truth.length}개가 남습니다.</p>
+     <details><summary>단서 한 장을 빼면 누가 돌아올까요?</summary>
+      {best.map(i=><p key={i}>{target.cells[i].name} 제외 → {match(best.filter(j=>j!==i)).filter(b=>!truth.includes(b)).map(brand)} 후보로 복귀</p>)}
+     </details>
      <button className="next" onClick={()=>start((index+1)%cases.length)}>다음 사건 열기 →</button>
     </div>}
     {!!opened.length&&<details><summary>누가 왜 제외됐나요? · 원문 확인</summary>
