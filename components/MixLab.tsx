@@ -1,4 +1,5 @@
 "use client";
+import {periodLabel} from "@/lib/proof";
 
 import { useEffect, useMemo, useState } from "react";
 import { CalendarPlus, Clipboard, Link2, ArrowUpRight } from "lucide-react";
@@ -74,7 +75,7 @@ export function MixLab({bundle, detail, demo}: Props) {
     : "격차에 가장 크게 기여한 곳은 " + driver.x.name + "입니다. " +
       (driver.points > 0 ? a.name : b.name) + "에 " + Math.abs(driver.points).toFixed(2) + "%p 유리합니다.";
   const brief = [
-    (demo ? "[예시] " : "") + category.name_ko + " · " + matrix.window.from_week + " ~ " + week + " 측정 주",
+    (demo ? "[예시] " : "") + category.name_ko + " · " + periodLabel(matrix.window),
     "국내 포털 AI " + mix + "% / 글로벌 AI " + (100-mix) + "% 가정 · " + line,
     a.name + " " + percent(scores[0]) + " / " + b.name + " " + percent(scores[1]),
     "국내 포털 비중 기준 · " + threshold, evidence, "가상 검산 · " + fragile, "다음 회의에서 같은 비중으로 격차와 질문별 언급 내역을 다시 확인하세요.",
@@ -133,7 +134,7 @@ export function MixLab({bundle, detail, demo}: Props) {
         </details>
       </section>
       <section className="chart">
-        <div className="axis"><span>가중 언급률</span><span>측정 주 {matrix.window.from_week} – {week}</span></div>
+        <div className="axis"><span>가중 언급률</span><span>{periodLabel(matrix.window)}</span></div>
         <Plot pair={pair} scores={scores} mix={mix}/>
         <div className="rail">
           <input aria-label="국내 포털 AI 이용 비중" aria-valuetext={mix+"퍼센트"} type="range" min="0" max="100" value={mix}

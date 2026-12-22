@@ -4,6 +4,7 @@ import {useState} from "react";
 import { useRouter } from "next/navigation";
 import type { PageData } from "@/lib/pages";
 import { source, route } from "@/lib/mix";
+import {periodLabel} from "@/lib/proof";
 import {Proof} from "./Proof";
 import { MixLab } from "./MixLab";
 import { HeaderBar } from "@/components/HeaderBar";
@@ -30,19 +31,23 @@ export function SplitRadarApp({page}: {page:PageData}) {
     <HeaderBar mode={category.mode} weekStart={week ?? null} stale={Boolean(category.stale || boot.stale || brand?.stale)} />
     <main className="shell">
       <div className="toolbar">
-        <nav aria-label="분석 메뉴">{tabs.map(([id,label]) => id === "brand" && !brandId ? null :
+        <nav aria-label="분석 메뉴">{tabs.slice(0,2).map(([id,label]) => id === "brand" && !brandId ? null :
           <a key={id} href={route(id,id==="brand" ? brandId! : key)}
-            aria-current={id===(view==="question"?"brand":view) ? "page" : undefined}>{label}</a>)}</nav>
+            aria-current={id===(view==="question"?"brand":view) ? "page" : undefined}>{label}</a>)}
+          <details className="extras"><summary>{["proof","mix"].includes(view)?"상세 근거":view==="question"?"질문별 기록":tabs.find(([id])=>id===view)?.[1]}</summary>
+            <div>{tabs.slice(2).map(([id,label])=>id==="brand"&&!brandId?null:
+              <a key={id} href={route(id,id==="brand"?brandId!:key)} aria-current={id===view?"page":undefined}>{label}</a>)}</div>
+          </details></nav>
         {!brand && <label>분야
           <select onFocus={()=>expand(true)} onPointerDown={()=>expand(true)} value={key} onChange={e=>props.onSelectCategory(e.target.value)}>
             {(showAll?categories:categories.filter(c=>c.key===key)).map(c=><option key={c.key} value={c.key}>{c.name_ko}</option>)}
           </select>
         </label>}
       </div>
-      {!brand && <p className="sourcebar"><a href={source("c",key)} target="_blank" rel="noopener noreferrer">GenRank.com · {bundle.category.name_ko} 원문 ↗</a>
-        {week && "　측정 주 " + week}</p>}
+      {view!=="proof" && !brand && <p className="sourcebar"><a href={source("c",key)} target="_blank" rel="noopener noreferrer">GenRank.com · {bundle.category.name_ko} 원문 ↗</a>
+        {bundle.matrix && view!=="sources" ? "　"+periodLabel(bundle.matrix.window):week && "　측정 주 " + week}</p>}
       {view !== "category" && !brand && bundle.warnings.length > 0 && <p role="status" className="mb-3 text-sm">{bundle.warnings.join(" ")}</p>}
-      {view === "proof" && <Proof bundle={bundle} detail={detail} demo={category.mode==="demo"}/>}
+      {view === "proof" && <Proof key={key+detail.join("/")} bundle={bundle} detail={detail} demo={category.mode==="demo"}/>}
       {view === "mix" && <MixLab bundle={bundle} detail={detail} demo={category.mode==="demo"}/>}
       {view === "category" && <>
         {!bundle.splitAnalysis?.rows.length && <p role="status" className="notice">모델별 측정 결과가 없습니다. 다른 분야를 선택해 주세요.</p>}

@@ -1,3 +1,4 @@
+import {periodLabel} from "@/lib/proof";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
@@ -15,6 +16,6 @@ export async function GET(_: Request, {params}: {params:Promise<{parts:string[]}
     <div style={{display:"flex",fontSize:34,color:"#95ebca"}}>AI 편향 레이더　/　{views[page.view]}</div>
     <div style={{display:"flex",fontSize:title.length > 32 ? 62 : 76,lineHeight:1.25,letterSpacing:-2}}>{title}</div>
     <svg width="1040" height="90" viewBox="0 0 1040 90"><path d="M0 82 L1040 8" stroke="#95ebca" strokeWidth="8"/><path d="M0 8 L1040 82" stroke="#ff946e" strokeWidth="8"/></svg>
-    <div style={{display:"flex",fontSize:28}}>{page.category.mode === "demo" ? "예시 데이터" : "측정 주 " + (page.week ?? "미정")}　·　출처: GenRank.com</div>
+    <div style={{display:"flex",fontSize:28}}>{page.category.mode === "demo" ? "예시 데이터" : page.category.data.matrix && ["proof","mix","category"].includes(page.view) ? periodLabel(page.category.data.matrix.window) : "측정 주 " + (page.week ?? "미정")}　·　출처: GenRank.com</div>
   </div>,{width:1200,height:630,fonts:[{name:"Pretendard",data:font,weight:700}]});
 }

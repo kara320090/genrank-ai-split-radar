@@ -5,9 +5,9 @@ import "./lab.css";
 import "./proof.css";
 
 export const metadata: Metadata = {
-  title: "AI 편향 레이더 | GenRank.com API v2 기반 AI 추천 격차·출처 분석",
+  title: "보도자료 교정실 | AI 편향 레이더",
   description:
-    "ChatGPT·Claude·Gemini 등 글로벌 AI와 네이버 AI 브리핑·AI탭 등 국내 포털 AI의 브랜드 추천 격차와 인용 출처를 비교 분석합니다. 출처: GenRank.com",
+    "보도자료 속 비교 문장을 검산하고 반례를 확인할 자료를 찾습니다. 출처: GenRank.com",
 };
 
 export default function RootLayout({

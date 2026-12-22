@@ -1,41 +1,121 @@
 "use client";
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import type {SplitBrandRow as Brand} from "@/types/genrank";
-import {review} from "@/lib/manuscript";
-import {source,route} from "@/lib/mix";
-export function CopyDesk({rows,period,cat,example}:{rows:Brand[];period:string;cat:string;example:string}){
- const [text,edit]=useState("");
+import {review,evidenceText,type Decision} from "@/lib/manuscript";
+import {ProofFiles} from "./ProofFiles";
+import type {Scenario} from "@/lib/redline";
+import {dispatch} from "@/lib/dispatch";
+import {route,source} from "@/lib/mix";
+import {proofPath} from "@/lib/proof";
+import {DraftPlan,PressTest,Experiment} from "./ProofPlan";
+import {StressProof} from "./StressProof";
+
+import {PressLink,CheckDownloads} from "./PressDownloads";
+
+export function CopyDesk({rows,period,cat,a,b}:{rows:Brand[];period:string;cat:string;a:Brand;b:Brand}){
+ const [sample]=useState(()=>a.name+", 모든 AI에서 "+b.name+"보다 더 자주 언급됐다.\n"+
+   b.name+", "+a.name+" 제치고 압도적 1위!");
+ const [text,edit]=useState(sample);
+ const [skip,preserve]=useState<Set<number>>(new Set());
+ const [actions,decide]=useState<Record<number,Decision>>({});
+ const [budgets,setBudgets]=useState<Record<number,number>>({});
+ const [modes,setModes]=useState<Record<number,Scenario>>({});
  const [revised,revise]=useState(false);
  const [status,report]=useState("");
- const {output,notes}=review(text,rows,period);
- function set(next:string){edit(next);revise(false);report("");}
- function exportText(){
-   const content=[output,"","검산 근거",period,"출처: GenRank.com "+source("c",cat),
-     ...notes.flatMap((n,i)=>[(i+1)+". "+n.original,n.reason,location.origin+route("proof",cat,...n.ids,n.claim)])].join("\r\n");
-   const a=document.createElement("a");a.download="press-proof.txt";
-   a.href=URL.createObjectURL(new Blob(["\uFEFF"+content],{type:"text/plain;charset=utf-8"}));a.click();
-   setTimeout(()=>URL.revokeObjectURL(a.href),3000);report("교정본 뒤에 문장별 검산표 주소를 붙였습니다.");
+ const [manual,show]=useState("");
+ const checked=review(text,rows,period,skip,{actions,budgets,modes});
+ const {output,notes,warnings,pending,untouched}=checked;
+ const issues=notes.filter(n=>!n.holds).length;
+ const ready=!!output.trim()&&!pending&&!!(notes.length||warnings.length);
+ function reset(){revise(false);report("");show("");}
+ function set(next:string){edit(next);preserve(new Set());decide({});setBudgets({});setModes({});reset();}
+ function record(){return evidenceText(checked,skip,period,cat,location.origin);}
+ async function copy(){
+   const content=record();
+   try{await navigator.clipboard.writeText(content);report("수정안과 검토 기록을 복사했습니다.");}
+   catch{show(content);report("아래 기록을 선택해 직접 복사하세요.");}
  }
+ const [origin,setOrigin]=useState("");
+ useEffect(()=>setOrigin(location.origin),[]);
+ const html=ready?dispatch(checked,period,cat):null;
+ const txt=[pending?"검토 중":"검토 기록",output,"",evidenceText(checked,skip,period,cat,origin)].join("\r\n");
+ function choose(i:number,value:Decision){decide({...actions,[i]:value});reset();}
+ function toggle(group:number){
+   const next=new Set(skip);
+   if(next.has(group))next.delete(group);else next.add(group);
+   preserve(next);reset();
+ }
+ const sample2="조사 결과, "+a.name+"(조사 대상), "+b.name+"보다 모든 AI에서 더 자주 언급됐고, "+b.name+", 과반의 AI에서 "+a.name+"보다 언급률이 높았다.";
+ const formatInfo=<details className="syntax"><summary>지원 문형과 원고 처리 범위</summary>
+    <p>예문은 가상의 주장입니다. 이 분야의 브랜드 두 개를 정확히 적고 ‘모든 AI에서’, ‘과반의 AI에서’, ‘AI 언급률에서 전부 앞선다’처럼 비교하세요. 복문은 두 절이 모두 명확할 때만 함께 교정합니다.</p>
+    <p>추천과 언급은 다릅니다. 인용, 부정, 해석이 모호한 표현은 직접 검토하세요. 새로고침하거나 다른 화면으로 이동하면 입력 내용이 초기화됩니다. 파일로 저장한 기록은 남습니다.</p>
+    {(text===sample||!text)&&<button onClick={()=>set(sample2)}>복문 예문으로 바꾸기</button>}
+    {text===sample2&&<button onClick={()=>set(sample)}>기본 예문으로 돌아가기</button>}
+ </details>;
  return <section className="copydesk" id="copydesk">
-   <h3>내 원고에 적용하기</h3>
-   <p>초안에서 두 브랜드가 들어간 비교문을 찾습니다. 원고는 이 탭 안에서만 처리합니다.</p>
+   <h2>‘과반’은 몇 건까지 버틸까요?</h2>
+   <div className="deck"><p>보도자료를 붙여 넣으세요. 언급 몇 건이 정정돼도 쓸 수 있는 표현을 찾아 드립니다.</p>
+    <a href="#single">한 문장 검산 ↓</a></div>
    <div className="deskgrid">
-    <div><label htmlFor="manuscript">원고 원문 · {text.length}/5000</label>
-     <textarea id="manuscript" rows={6} value={text} maxLength={5000} onChange={e=>set(e.target.value)}
-      placeholder={example}/>
-     <button onClick={()=>set(text?"":"주간 회의 메모\n"+example+"\n"+example.replace("모든 AI","과반의 AI")+"\n문안 확인 후 공유합니다.")}>{text?"원고 비우기":"예문으로 체험"}</button>
+    <div className="draft">
+      <div className="folio"><label htmlFor="manuscript">01　{text===sample||text===sample2?"검토용 가상 원고":"내 원고"}</label>
+       <button onClick={()=>set(text?"":sample)}>{text?"비우기":"예문 채우기"}</button></div>
+      <textarea id="manuscript" rows={4} value={text} maxLength={5000} onChange={e=>set(e.target.value)}
+       placeholder={sample.split("\n")[0]}/>
+      <div className="folio"><small>기기에서 처리 · 원고 편집 시 선택 초기화</small><small>{text.length}/5000</small></div>
+      <div className="counts" aria-live="polite">검산 {notes.length}건　·　수정 필요 {issues}건　·　수동 확인 {warnings.length}건</div>
+      {formatInfo}
+      <div className="decisions" id="decisions">
+      {warnings.map((w,i)=><div className={"caution"+(w.resolved?" resolved":"")} key={i}>
+        <b>{w.resolved?(w.decision.mode==="remove"?"제외 예정":"담당자 근거 기록"):"수동 확인"}　·　{w.keyword}</b>
+        <p>{w.original}</p><p>{w.why} {w.pair&&<a href={proofPath(cat,...w.pair,"all")} target="_blank" rel="noreferrer">언급 근거만 확인 ↗</a>}</p>
+        <div className="stops">{(["hold","remove","source"] as const).map((mode,j)=>
+          <button key={mode} aria-pressed={mode===w.decision.mode} onClick={()=>choose(i,{mode,reference:w.decision.reference})}>{["보류","문구 제외","별도 근거 기록"][j]}</button>)}</div>
+        {w.decision.mode==="source"&&<label>담당자가 확인한 출처와 날짜 · 자동 검증 안 됨
+          <input type="text" value={w.decision.reference??""} maxLength={300} placeholder="자료명과 근거를 적어 주세요"
+            onChange={e=>choose(i,{mode:"source",reference:e.target.value})}/></label>}
+      </div>)}
+      </div>
+      <DraftPlan key={text} notes={notes} cat={cat} period={period}/>
     </div>
-    <div aria-live="polite">
-     <b>검산 가능 {notes.length}문장　·　수정 필요 {notes.filter(n=>!n.holds).length}건</b>
-     {!notes.length?<p>{text?"지원하는 비교문을 찾지 못해 원문을 유지합니다. ":""}지원 문형은 ‘A, 모든 AI에서 B보다 더 자주 언급됐다.’입니다. ‘과반의’도 가능합니다. 측정 목록에 없는 브랜드와 다른 문장은 판정하지 않습니다.</p>:
-      revised?<><p className="fixed">{output}</p><button onClick={exportText}>전체 교정본과 근거 받기 ↓</button>　<button onClick={()=>{revise(false);report("")}}>적용 취소</button></>:
-       <>{notes.map((n,i)=><div key={i} className="checkline">
-         <b>{i+1}. {n.holds?"표본 내 성립":"수정 필요"}</b> {n.original}
-         <p>{n.reason} <a href={route("proof",cat,...n.ids,n.claim)} target="_blank" rel="noreferrer">문장 검산표 ↗</a></p>
-         <p>→ {n.result}</p></div>)}
-         <button onClick={()=>revise(true)}>원문에서 검산한 {notes.length}문장만 바꾸기</button></>}
-     <p>{status}</p>
+    <div className="corrections" id="corrections">
+     <div className="folio"><b>02　{revised?"교정본":"문장별 교정"}</b><span className="periodAgain">{period}</span></div>
+     {revised?<><p className="revisedText">{output.trim()||"남아 있는 문장이 없습니다."}</p>
+       <button onClick={reset}>적용 취소</button></>:!notes.length?
+       <p className="empty">{warnings.length?"수동 확인 항목의 처리 방법을 선택하세요.":"비교문을 붙여 넣거나 예문을 채워 보세요."}</p>:
+       notes.map((n,i)=><div key={i} className="checkline">
+         <div className="folio"><b className={n.holds?"ok":""}>{i+1}　{n.held?"보류":n.holds?"표본 내 성립":"수정 필요"}</b>
+           {n.group===i&&<label><input type="checkbox" checked={!n.held} onChange={()=>toggle(n.group)}/>{n.compound?"복문 함께 적용":"교정 적용"}</label>}</div>
+         <p className="before">{n.original}</p>
+         <p className="why">{n.reason} <a href={route("proof",cat,...n.ids,n.claim)} target="_blank" rel="noreferrer">검산표 ↗</a></p>
+         <p className="after">{n.held?"원문 유지":n.result}</p>
+         <StressProof key={text+i} note={n} period={period} index={i} apply={(value,mode)=>{
+            setModes({...modes,[i]:mode});
+            const next={...budgets};if(value===undefined)delete next[i];else next[i]=value;
+            setBudgets(next);reset();
+         }}/>
+       </div>)}
     </div>
    </div>
+   {(notes.length>0||warnings.length>0)&&<section className="handover" id="handover">
+     <div className="folio"><b>03　{pending?"미해결 "+pending+"건":!output.trim()?"남은 문장 없음":"표시된 항목 처리 완료"}</b>
+       <a href={source("c",cat)} target="_blank" rel="noreferrer">GenRank.com · {period} ↗</a></div>
+     {pending>0&&<p>{warnings.some(w=>!w.resolved)&&<a href="#decisions">수동 확인 항목 처리 ↑　</a>}
+      {notes.some(n=>n.held&&!n.holds)&&<button onClick={()=>{preserve(new Set());reset();}}>보류한 교정 모두 적용</button>}
+      미해결 문구를 처리하면 근거 부록을 받을 수 있습니다.</p>}
+     <p>검사 밖 문장 조각 {untouched}개는 직접 확인하세요. 별도 근거는 담당자 기록으로만 표시합니다.</p>
+     <div className="docActions">
+        {!revised&&<button className="ink" onClick={()=>{revise(true);document.getElementById("corrections")?.scrollIntoView();}}>교정본 보기 ↑</button>}
+        <PressLink content={html} ext="html" title="교정본 + 근거 부록 받기 ↓"/>
+        <button onClick={copy}>결재용 기록 복사</button>
+        <PressLink content={origin?txt:null} ext="txt" title="내부 기록 TXT ↓"/>
+     </div>
+     <small>부록은 인쇄 가능한 HTML입니다. 내부 기록에는 제외한 원문도 남습니다.</small>
+     <CheckDownloads html={html} txt={txt}/>
+     <p role="status">{status}</p>
+     {manual&&<textarea aria-label="복사용 기록" value={manual} readOnly onFocus={e=>e.target.select()}/>}
+   </section>}
+   <ProofFiles ready={ready} files={()=>({html,txt})}/>
+   <PressTest rows={rows} cat={cat}/><Experiment rows={rows} cat={cat} period={period}/>
  </section>;
 }

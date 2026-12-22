@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Radio, AlertTriangle, Database } from "lucide-react";
+import { ExternalLink, FilePenLine, AlertTriangle, Database } from "lucide-react";
 
 
 interface HeaderBarProps {
@@ -15,15 +15,15 @@ export function HeaderBar({ mode, weekStart, stale }: HeaderBarProps) {
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F172A] text-white shadow-sm">
-            <Radio className="h-5 w-5 text-emerald-400" />
+            <FilePenLine className="h-5 w-5 text-emerald-400" />
           </div>
           <div>
             <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
-              <a href="/">AI 편향 레이더</a>
-              <span className="ml-2 text-xs font-medium text-slate-400">AI Split Radar</span>
+              <a href="/">보도자료 교정실</a>
+              <span className="ml-2 text-xs font-medium text-slate-400">AI 편향 레이더</span>
             </h1>
             <p className="text-xs text-slate-500">
-              배포 전 홍보 문장을 실제 AI 응답으로 검산합니다
+              배포 전, AI 언급 근거를 확인하세요
             </p>
           </div>
         </div>
@@ -36,7 +36,7 @@ export function HeaderBar({ mode, weekStart, stale }: HeaderBarProps) {
             >
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               GenRank API v2
-              {weekStart ? <span className="font-normal text-emerald-700">· {weekStart} 주차</span> : null}
+              {weekStart ? <span className="font-normal text-emerald-700">· 최근 주 {weekStart}</span> : null}
               {stale ? <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800">캐시</span> : null}
             </span>
           ) : (
