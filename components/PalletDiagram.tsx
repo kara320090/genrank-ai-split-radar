@@ -86,7 +86,7 @@ export function PalletDiagram({ carName, limit, evaluation }: Props) {
             />
             <text
               x={cx}
-              y={floorY - limH - 7}
+              y={Math.min(floorY - limH, floorY - carH) - 9}
               textAnchor="middle"
               fontSize="10"
               fontWeight="700"
@@ -187,7 +187,7 @@ export function PalletDiagram({ carName, limit, evaluation }: Props) {
             />
             <text
               x={cxS}
-              y={floorYS - limHS - 7}
+              y={Math.min(floorYS - limHS, floorYS - carHS) - 9}
               textAnchor="middle"
               fontSize="10"
               fontWeight="700"
