@@ -1,15 +1,19 @@
 import type {
   ApiEnvelope,
+  BulkResultsResponse,
   CategoriesResponse,
   CategoryCitationsResponse,
   CategoryHistoryResponse,
   CategoryMatrixResponse,
+  CategoryQuestionsResponse,
   CategoryRankingsResponse,
   EntityOverviewResponse,
   EntitySearchResponse,
   GenRankErrorBody,
   GenRankRedirectBody,
   ModelsResponse,
+  QuestionHistoryResponse,
+  QuestionResultsResponse,
   QuotaInfo,
   RunsResponse,
 } from "@/types/genrank";
@@ -401,6 +405,58 @@ export class GenRankClient {
       }
       throw err;
     }
+  }
+
+  async getCategoryQuestions(
+    key: string,
+    language: "ko" | "en" = "ko",
+    limit = 50
+  ): Promise<ApiEnvelope<CategoryQuestionsResponse>> {
+    this.requireLive();
+    return this.requestLive<CategoryQuestionsResponse>(
+      `/categories/${encodeURIComponent(key)}/questions`,
+      { language, limit },
+      this.defaultTtlMs
+    );
+  }
+
+  async getQuestionResults(
+    slug: string,
+    language: "ko" | "en" = "ko",
+    week?: string
+  ): Promise<ApiEnvelope<QuestionResultsResponse>> {
+    this.requireLive();
+    return this.requestLive<QuestionResultsResponse>(
+      `/questions/${encodeURIComponent(slug)}/results`,
+      { language, week },
+      this.defaultTtlMs
+    );
+  }
+
+  async getBulkQuestionResults(
+    slugs: string[],
+    language: "ko" | "en" = "ko"
+  ): Promise<ApiEnvelope<BulkResultsResponse>> {
+    this.requireLive();
+    return this.requestLive<BulkResultsResponse>(
+      "/questions/results",
+      { slugs: slugs.slice(0, 50).join(","), language },
+      this.defaultTtlMs
+    );
+  }
+
+  async getQuestionHistory(
+    slug: string,
+    language: "ko" | "en" = "ko",
+    entity?: string,
+    weeks = 12
+  ): Promise<ApiEnvelope<QuestionHistoryResponse>> {
+    this.requireLive();
+    return this.requestLive<QuestionHistoryResponse>(
+      `/questions/${encodeURIComponent(slug)}/history`,
+      { language, entity, weeks },
+      this.defaultTtlMs
+    );
   }
 }
 
