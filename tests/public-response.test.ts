@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 import { publicResponse } from "@/lib/public-response";
 import { GET } from "@/app/api/genrank/entities/[id]/route";
-import { GenRankClient, getSharedGenRankClient } from "@/lib/genrank-client";
+import { getSharedGenRankClient } from "@/lib/genrank-client";
+import { getDemoEntityOverview } from "@/lib/demo-data";
 
 describe("public GenRank data", () => {
   const example = {
@@ -18,9 +19,14 @@ describe("public GenRank data", () => {
   });
 
   it("accepts a Korean slug and UUID, rejects path segments before fetching", async () => {
-    const demo = new GenRankClient({apiKey: ""});
     const spy = vi.spyOn(getSharedGenRankClient(), "getEntityOverview")
-      .mockImplementation(() => demo.getEntityOverview("momstouch"));
+      .mockResolvedValue({
+        mode: "live",
+        stale: false,
+        cached: false,
+        fetchedAt: "2026-12-20T00:00:00.000Z",
+        data: getDemoEntityOverview("momstouch")!,
+      });
     const request = (id:string) => GET(new Request("http://localhost"), { params: Promise.resolve({id}) });
     try {
       expect((await request("맘스터치")).status).toBe(200);

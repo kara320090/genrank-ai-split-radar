@@ -4,16 +4,21 @@ import {makeCases,verdict,type Suspect} from "@/lib/cases";
 import {Reveal} from "./Reveal";
 import {topics} from "@/lib/lesson";
 import {source,route} from "@/lib/mix";
-import {unpack} from "@/lib/revisit";
+import {meeting} from "@/lib/meeting";
+import {periodLabel} from "@/lib/proof";
+import {pack,snapshot,unpack} from "@/lib/revisit";
+import type {SpotlightEvidence} from "@/lib/pages";
 
 type SavedRevisit={week:string;period:string;token:string;names:string[]};
-type Props={initial?:number;dates:{from_week:string;to_week:string};rows:Suspect[];cat:string;label:string;period:string;week:string;demo:boolean;stale:boolean};
+type SyncState="idle"|"loading"|"slow"|"empty"|"error"|"ok";
+type Props={initial?:number;dates:{from_week:string;to_week:string};rows:Suspect[];cat:string;label:string;period:string;week:string;demo:boolean;stale:boolean;spotlight?:SpotlightEvidence[]};
 const num=(i:number)=>String(i+1).padStart(2,"0");
 const brand=(b:Suspect)=><a key={b.id} href={source("e",b.slug)} target="_blank" rel="noreferrer">{b.name} ↗</a>;
-export function CaseRoom({initial=0,dates,rows,cat,label,period,week,demo,stale}:Props){
+export function CaseRoom({initial=0,dates,rows,cat,label,period,week,demo,stale,spotlight=[]}:Props){
  const cases=useMemo(()=>makeCases(rows),[rows]);
  const [index,change]=useState(initial),[opened,open]=useState<number[]>([]),[pick,vote]=useState("");
  const [msg,say]=useState(""),[done,save]=useState<number[]>([]),[savedRevisit,setSavedRevisit]=useState<SavedRevisit|null>(null);
+ const [syncState,setSyncState]=useState<SyncState>("idle"),[syncMsg,setSyncMsg]=useState("");
  const key="cases-"+cat+week+demo;
  useEffect(()=>{
    try{
@@ -50,6 +55,47 @@ export function CaseRoom({initial=0,dates,rows,cat,label,period,week,demo,stale}
  async function share(){
    const text="미결 사건부 "+num(index)+" · "+period+"\n몇 개의 단서로 결론을 낼 수 있을까?\n"+location.origin+path(index);
    try{await navigator.clipboard.writeText(text);say("정답을 뺀 문제 링크를 복사했습니다.");}catch{say(text);}
+ }
+ async function refreshLive(){
+   const ctrl=new AbortController();
+   setSyncState("loading");
+   setSyncMsg("GenRank.com API에서 최신 측정 자료를 확인하고 있습니다.");
+   const slowTimer=setTimeout(()=>{
+     setSyncState("slow");
+     setSyncMsg("3초가 지나 응답이 늦어지고 있습니다. 잠시 기다리거나 다시 시도하세요.");
+   },3000);
+   const abortTimer=setTimeout(()=>ctrl.abort(),14000);
+   try{
+     const res=await fetch(route("api","genrank","category",cat),{signal:ctrl.signal,cache:"no-store"});
+     if(!res.ok)throw Error("API "+res.status);
+     const env=await res.json();
+     const liveRows=env?.data?.splitAnalysis?.rows;
+     const liveWin=env?.data?.matrix?.window;
+     if(!Array.isArray(liveRows)||!liveRows.length||!liveWin){
+       setSyncState("empty");
+       setSyncMsg("현재 분야의 측정 결과가 비어 있습니다. GenRank.com 원문을 확인하거나 다시 조회하세요.");
+       return;
+     }
+     setSyncState("ok");
+     setSyncMsg("최신 측정 자료("+periodLabel(liveWin)+")를 확인했습니다.");
+   }catch{
+     setSyncState("error");
+     setSyncMsg("GenRank API 응답을 받지 못했습니다. 기존 화면을 유지하며 다시 시도할 수 있습니다.");
+   }finally{
+     clearTimeout(slowTimer);
+     clearTimeout(abortTimer);
+   }
+ }
+ const spotlightToken=useMemo(()=>spotlight.length?pack(snapshot(spotlight.map(({row,q})=>({row,q})),dates,false)):"", [spotlight,dates]);
+ const spotlightDiverges=spotlight.length===2&&spotlight[0].q.slug!==spotlight[1].q.slug;
+ function downloadSpotlightIcs(){
+   if(!spotlightToken)return;
+   const url=location.origin+route("replay",cat)+"#"+spotlightToken;
+   const summary=spotlight.map(({row,q,totalMentions,totalTrials})=>row.name+" · 전체 "+totalMentions+"/"+totalTrials+" / 최다 질문 "+q.text+" "+q.mentions+"/"+q.trials+" "+source("q",q.slug)).join("\n");
+   const blob=new Blob([meeting("미결 사건부 · 새 측정 주 다시 풀기",period+"\n"+summary+"\n지난 기록과 대조하세요.",url)],{type:"text/calendar;charset=utf-8"});
+   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="casebook.ics";a.click();
+   setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+   say("7일 뒤 자동 비교 링크를 담은 일정(casebook.ics)을 저장했습니다.");
  }
  const trail=[pool.length,...opened.map((_,i)=>match(opened.slice(0,i+1)).length)];
  const explain=opened.map(i=>target.cells[i].name+" "+target.cells[i].mentions+"/"+target.cells[i].trials).join(" · ");
@@ -115,6 +161,59 @@ export function CaseRoom({initial=0,dates,rows,cat,label,period,week,demo,stale}
      {pool.map(r=>{const i=opened.find(k=>r.cells[k].mentions!==target.cells[k].mentions||r.cells[k].trials!==target.cells[k].trials);
         return <p key={r.id}>{brand(r)}　{i===undefined?"일치":r.cells[i].name+" "+r.cells[i].mentions+"/"+r.cells[i].trials+" · 제외"}</p>;})}
     </details>}
+   </section>
+   <div className="live-check">
+     <span role={syncState==="error"||syncState==="empty"?"alert":"status"}>
+       {syncMsg||("실측 API 기준 · "+period+" · "+pool.length+"개 브랜드")}
+     </span>
+     <div>
+       <button type="button" className="plain" disabled={syncState==="loading"} onClick={refreshLive}>
+         {syncState==="loading"?"조회 중…":syncState==="error"||syncState==="empty"||syncState==="slow"?"다시 시도":"실측 API 동기화"}
+       </button>
+       <a href={source("c",cat)} target="_blank" rel="noreferrer">분야 원문 ↗</a>
+     </div>
+   </div>
+   {spotlight.length>0&&<section className="evidence-report" aria-label="이번 주 실측 반전 보고서">
+     <div className="serial">이번 주 실측 반전 보고서　/　출처: GenRank.com</div>
+     <h2>{spotlightDiverges?"총합은 같아도, 가장 자주 추천된 질문은 다르다":"이번 주 최다 언급 질문 실측 근거"}</h2>
+     <p className="lead">{period} 기준 분야 전체 합산은{" "}
+       <strong>{spotlight[0].totalMentions} / {spotlight[0].totalTrials}</strong>
+       {spotlightDiverges?"으로 두 브랜드가 완전히 같지만, 개별 질문 원자료에서는 전혀 다른 질문이 각각 최다 언급률을 기록했습니다. 총합만 보고 같은 성격의 브랜드로 단정하면 놓치는 사실입니다.":"입니다. 분야 전체 합산과 개별 질문 원자료의 분모 차이를 함께 확인하세요."}</p>
+     <div className="evidence-grid">
+       {spotlight.map(({row,q,totalMentions,totalTrials})=><article className="evidence-card" key={row.id}>
+         <div className="evidence-head">
+           <h3><a href={route("brand",row.id)}>{row.name}</a></h3>
+           <a href={source("e",row.slug)} target="_blank" rel="noreferrer">GenRank 브랜드 원문 ↗</a>
+         </div>
+         <div className="evidence-metrics">
+           <div><span>분야 전체 {row.cells.length}개 AI 합산</span><strong>{totalMentions} / {totalTrials}</strong></div>
+           <div><span>최다 언급 질문 비율</span><strong>{q.mentions} / {q.trials} ({(100*q.mentions/q.trials).toFixed(1)}%)</strong></div>
+         </div>
+         <p className="evidence-breakdown">{row.cells.map(c=>c.name+" "+c.mentions+"/"+c.trials).join(" · ")}</p>
+         <p className="evidence-q"><a href={source("q",q.slug)} target="_blank" rel="noreferrer">{q.text} ↗</a></p>
+         <div className="evidence-links">
+           <a href={route("question",row.id,q.slug)}>AI별 질문 기록 보기 →</a>
+           <a href={route("brand",row.id)}>브랜드 상세 →</a>
+         </div>
+       </article>)}
+     </div>
+     <div className="evidence-actions">
+       {Object.hasOwn(topics,cat)&&<a className="next" href={route("classroom",cat)}>두 모둠 A/B 코드 대조 수업 시작 →</a>}
+       {Object.hasOwn(topics,cat)&&<a href={"/sheets/"+cat+"/"+week+"/1"} target="_blank" rel="noreferrer">3쪽 A4 활동지·해설 PDF ↗</a>}
+       <button type="button" onClick={downloadSpotlightIcs}>7일 뒤 자동 비교 일정(.ics) 저장</button>
+       <a href={route("replay",cat)+"#"+spotlightToken}>다음 주 자동 비교 열기 →</a>
+     </div>
+     <p className="byline">같은 AI {spotlight[0].row.cells.length}곳과 같은 기간({period})이 모두 존재하는 개별 질문 중 언급 비율이 가장 높은 기록입니다. 질문별 자료와 분야 전체의 분모는 다를 수 있으며, 언급 횟수만으로 응답 원문이나 품질을 단정할 수 없습니다.</p>
+   </section>}
+   <section className="brand-ledger" aria-label="이번 주 측정 브랜드 원문 목록">
+     <div className="ledgerhead"><b>이번 주 측정 브랜드 원문 ({pool.length}곳)</b><span>{period}</span></div>
+     <div className="brand-grid">
+       {pool.map(r=><div className="brand-item" key={r.id}>
+         <a href={route("brand",r.id)}>{r.name}</a>
+         <a href={source("e",r.slug)} target="_blank" rel="noreferrer">GenRank 원문 ↗</a>
+       </div>)}
+     </div>
+     <p className="byline">{catLink} · 각 브랜드 이름으로 상세 분석 페이지를, ‘GenRank 원문’으로 공식 측정 페이지를 바로 열 수 있습니다.</p>
    </section>
    <details className="toolsfold"><summary>사건 바꾸기 · 문제 공유 · 인쇄</summary><div className="casetools">
     <label>사건 선택 <select value={index} onChange={e=>start(Number(e.target.value))}>{cases.map((c,i)=><option key={c.target.id} value={i}>제{num(i)}호 {done.includes(i)?"· 해결":""}</option>)}</select></label>

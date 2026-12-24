@@ -1,8 +1,17 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { requestData } from "@/lib/request";
 import { publicError } from "@/lib/public-response";
-import { GenRankApiError } from "@/lib/genrank-client";
+import { GenRankApiError, getSharedGenRankClient } from "@/lib/genrank-client";
 import { loadBootstrap, loadCategory } from "@/lib/dashboard";
+import {
+  DEMO_MODELS,
+  DEMO_RUNS,
+  getDemoCategories,
+  getDemoCitations,
+  getDemoHistory,
+  getDemoMatrix,
+  getDemoRankings,
+} from "@/lib/demo-data";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -34,7 +43,24 @@ it("does not retry a daily quota failure or return upstream messages", async () 
 });
 
 it("keeps private metadata out of the server-rendered dashboard", async () => {
-  vi.stubEnv("GENRANK_API_KEY", "");
+  const client = getSharedGenRankClient();
+  const live = <T,>(data: T, withQuota = false) => ({
+    mode: "live" as const,
+    stale: false,
+    cached: false,
+    fetchedAt: "2026-12-20T00:00:00.000Z",
+    ...(withQuota ? { quota: { dayRemaining: 100 } } : {}),
+    data,
+  });
+  const spies = [
+    vi.spyOn(client, "getModels").mockResolvedValue(live(DEMO_MODELS, true)),
+    vi.spyOn(client, "getRuns").mockResolvedValue(live(DEMO_RUNS)),
+    vi.spyOn(client, "getCategories").mockResolvedValue(live(getDemoCategories())),
+    vi.spyOn(client, "getCategoryRankings").mockResolvedValue(live(getDemoRankings("services-restaurant-brands")!, true)),
+    vi.spyOn(client, "getCategoryMatrix").mockResolvedValue(live(getDemoMatrix("services-restaurant-brands")!)),
+    vi.spyOn(client, "getCategoryHistory").mockResolvedValue(live(getDemoHistory("services-restaurant-brands")!)),
+    vi.spyOn(client, "getCategoryCitations").mockResolvedValue(live(getDemoCitations("services-restaurant-brands")!)),
+  ];
   try {
     const bootstrap = await loadBootstrap();
     const category = await loadCategory("services-restaurant-brands");
@@ -42,5 +68,7 @@ it("keeps private metadata out of the server-rendered dashboard", async () => {
     expect(category.data.rankings?.rankings[0].name).toBe("맘스터치");
     expect(category.data.citationProfile?.models.length).toBe(6);
     for (const payload of [bootstrap, category]) expect(payload).not.toHaveProperty("quota");
-  } finally { vi.unstubAllEnvs(); }
+  } finally {
+    spies.forEach((s) => s.mockRestore());
+  }
 });

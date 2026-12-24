@@ -2,6 +2,7 @@ import {notFound} from "next/navigation";
 import {resolvePage,origin} from "@/lib/pages";
 import {topics} from "@/lib/lesson";
 import {periodLabel} from "@/lib/proof";
+import {source} from "@/lib/mix";
 import {Classroom} from "@/components/Classroom";
 import "../../case.css";
 import "./lesson.css";
@@ -22,11 +23,20 @@ export async function generateMetadata({params}:Props){
 export default async function Lesson({params}:Props){
  const {topic}=await params;
  if(!Object.hasOwn(topics,topic))notFound();
- const {category,boot}=await resolvePage("/proof/"+topic);
+ let page;
+ try{page=await resolvePage("/proof/"+topic);}
+ catch{
+  return <main className="room lesson"><div className="casewrap notice" role="alert">
+   <h1>GenRank.com API에서 수업 자료를 불러오지 못했습니다.</h1>
+   <p>예시 데이터로 대체하지 않습니다. 잠시 뒤 다시 조회해 주세요.</p>
+   <p><a href={source("c",topic)} target="_blank" rel="noreferrer">GenRank.com 원문 ↗</a>　<a href={"/classroom/"+topic}>다시 조회</a></p>
+  </div></main>;
+ }
+ const {category,boot}=page;
  const {matrix,category:cat,splitAnalysis}=category.data;
  const rows=(splitAnalysis?.rows??[]).map(({id,slug,name,cells})=>({id,slug,name,cells}));
  return <Classroom dates={matrix?.window??{from_week:"",to_week:""}} key={topic} rows={rows} cat={topic} label={cat.name_ko}
-  period={matrix?periodLabel(matrix.window):""} demo={category.mode==="demo"}
+  period={matrix?periodLabel(matrix.window):""} demo={false}
   stale={category.stale||boot.stale} week={matrix?.window.to_week??""}
   available={boot.data.categories.categories.map(c=>c.key).filter(k=>Object.hasOwn(topics,k))}/>;
 }

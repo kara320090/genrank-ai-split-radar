@@ -3,16 +3,25 @@ import { unstable_cache } from "next/cache";
 import { notFound } from "next/navigation";
 import { loadBootstrap, loadCategory } from "./dashboard";
 import { GenRankApiError, getSharedGenRankClient } from "./genrank-client";
+import { makeCases, type Suspect } from "./cases";
+import { strongestQuestion, type WindowDates } from "./reveal";
 import {periodLabel,opening} from "./proof";
 import { pairs, route } from "./mix";
 import type { Metadata } from "next";
+
+export type SpotlightEvidence = {
+  row: Suspect;
+  q: NonNullable<ReturnType<typeof strongestQuestion>>;
+  totalMentions: number;
+  totalTrials: number;
+};
 
 export const views = { proof:"문장 교정", mix: "비중 실험", category: "격차 레이더", brand: "브랜드 X-Ray", sources: "인용 출처", quiz: "1위 퀴즈", question: "질문별 기록" };
 export type View = keyof typeof views;
 export const origin = new URL(process.env.NEXT_PUBLIC_SITE_URL ||
   (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL ? "https://" + process.env.VERCEL_URL :
   process.env.VERCEL_PROJECT_PRODUCTION_URL ? "https://" + process.env.VERCEL_PROJECT_PRODUCTION_URL : "http://localhost:3000"));
-const keys = ["v3", process.env.GENRANK_API_KEY?.trim() ? "live" : "demo-classroom-v1"];
+const keys = ["v4", "live"];
 const ttl = { revalidate: 21600 };
 const bootstrap = unstable_cache(async () => {
   const boot = await loadBootstrap();
@@ -24,6 +33,27 @@ const entityData = unstable_cache(async (id: string) => {
   const {mode, stale, cached, fetchedAt, data} = await getSharedGenRankClient().getEntityOverview(id,"ko");
   return {mode, stale, cached, fetchedAt, data};
 }, ["entity", ...keys], ttl);
+
+export async function resolveSpotlightEvidence(rows: Suspect[], dates: WindowDates): Promise<SpotlightEvidence[]> {
+  const first = makeCases(rows)[0];
+  if (!first) return [];
+  const targets = first.truth.slice(0, 2);
+  const settled = await Promise.allSettled(targets.map((row) => entityData(row.id)));
+  const items: SpotlightEvidence[] = [];
+  settled.forEach((res, idx) => {
+    if (res.status !== "fulfilled") return;
+    const row = targets[idx];
+    const q = strongestQuestion(row, res.value.data, dates);
+    if (!q) return;
+    items.push({
+      row,
+      q,
+      totalMentions: row.cells.reduce((sum, c) => sum + c.mentions, 0),
+      totalTrials: row.cells.reduce((sum, c) => sum + c.trials, 0),
+    });
+  });
+  return items;
+}
 
 export const resolvePage = cache(async (path: string) => {
   const [name = "proof", key, ...detail] = path.split("/").slice(1).filter(Boolean).map(s=>decodeURIComponent(s));

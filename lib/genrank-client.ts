@@ -13,17 +13,6 @@ import type {
   QuotaInfo,
   RunsResponse,
 } from "@/types/genrank";
-import {
-  DEMO_MODELS,
-  DEMO_RUNS,
-  getDemoCategories,
-  getDemoCitations,
-  getDemoEntityOverview,
-  getDemoHistory,
-  getDemoMatrix,
-  getDemoRankings,
-  searchDemoEntities,
-} from "@/lib/demo-data";
 
 const BASE_URL = "https://www.genrank.com/api/v2";
 const MAX_CACHE_ENTRIES = 500;
@@ -113,14 +102,14 @@ export class GenRankClient {
     return this.apiKey.length > 0;
   }
 
-  private wrapDemo<T>(data: T): ApiEnvelope<T> {
-    return {
-      mode: "demo",
-      stale: false,
-      cached: false,
-      fetchedAt: new Date(this.nowFn()).toISOString(),
-      data,
-    };
+  private requireLive() {
+    if (!this.isLive) {
+      throw new GenRankApiError(
+        503,
+        "API_KEY_REQUIRED",
+        "GENRANK_API_KEY 환경 변수가 설정되지 않았습니다. GenRank.com API v2 키를 설정해 주세요."
+      );
+    }
   }
 
   private setCache(key: string, entry: CacheEntry) {
@@ -310,12 +299,12 @@ export class GenRankClient {
   }
 
   async getModels(language: "ko" | "en" = "ko"): Promise<ApiEnvelope<ModelsResponse>> {
-    if (!this.isLive) return this.wrapDemo(DEMO_MODELS);
+    this.requireLive();
     return this.requestLive<ModelsResponse>("/models", { language, scope: "national" }, this.defaultTtlMs);
   }
 
   async getRuns(language: "ko" | "en" = "ko", weeks = 4): Promise<ApiEnvelope<RunsResponse>> {
-    if (!this.isLive) return this.wrapDemo(DEMO_RUNS);
+    this.requireLive();
     return this.requestLive<RunsResponse>("/runs", { language, scope: "national", weeks }, this.runsTtlMs);
   }
 
@@ -324,20 +313,7 @@ export class GenRankClient {
     q?: string,
     limit = 1000
   ): Promise<ApiEnvelope<CategoriesResponse>> {
-    if (!this.isLive) {
-      const base = getDemoCategories();
-      if (q && q.trim().length > 0) {
-        const needle = q.trim().toLowerCase();
-        const filtered = base.categories.filter(
-          (c) =>
-            c.name_ko.toLowerCase().includes(needle) ||
-            c.name_en.toLowerCase().includes(needle) ||
-            c.key.toLowerCase().includes(needle)
-        );
-        return this.wrapDemo({ ...base, total: filtered.length, categories: filtered });
-      }
-      return this.wrapDemo(base);
-    }
+    this.requireLive();
     return this.requestLive<CategoriesResponse>("/categories", { language, q, limit }, this.defaultTtlMs);
   }
 
@@ -346,11 +322,7 @@ export class GenRankClient {
     language: "ko" | "en" = "ko",
     limit = 30
   ): Promise<ApiEnvelope<CategoryRankingsResponse>> {
-    if (!this.isLive) {
-      const data = getDemoRankings(key);
-      if (!data) throw new GenRankApiError(404, "NOT_FOUND", `Category not found: ${key}`);
-      return this.wrapDemo(data);
-    }
+    this.requireLive();
     return this.requestLive<CategoryRankingsResponse>(
       `/categories/${encodeURIComponent(key)}/rankings`,
       { language, limit },
@@ -363,11 +335,7 @@ export class GenRankClient {
     language: "ko" | "en" = "ko",
     limit = 15
   ): Promise<ApiEnvelope<CategoryMatrixResponse>> {
-    if (!this.isLive) {
-      const data = getDemoMatrix(key);
-      if (!data) throw new GenRankApiError(404, "NOT_FOUND", `Category not found: ${key}`);
-      return this.wrapDemo(data);
-    }
+    this.requireLive();
     return this.requestLive<CategoryMatrixResponse>(
       `/categories/${encodeURIComponent(key)}/matrix`,
       { language, limit },
@@ -381,11 +349,7 @@ export class GenRankClient {
     weeks = 12,
     top = 5
   ): Promise<ApiEnvelope<CategoryHistoryResponse>> {
-    if (!this.isLive) {
-      const data = getDemoHistory(key);
-      if (!data) throw new GenRankApiError(404, "NOT_FOUND", `Category not found: ${key}`);
-      return this.wrapDemo(data);
-    }
+    this.requireLive();
     return this.requestLive<CategoryHistoryResponse>(
       `/categories/${encodeURIComponent(key)}/history`,
       { language, weeks, top },
@@ -399,11 +363,7 @@ export class GenRankClient {
     limit = 20,
     urls = 3
   ): Promise<ApiEnvelope<CategoryCitationsResponse>> {
-    if (!this.isLive) {
-      const data = getDemoCitations(key);
-      if (!data) throw new GenRankApiError(404, "NOT_FOUND", `Category not found: ${key}`);
-      return this.wrapDemo(data);
-    }
+    this.requireLive();
     return this.requestLive<CategoryCitationsResponse>(
       `/categories/${encodeURIComponent(key)}/citations`,
       { language, limit, urls },
@@ -416,9 +376,7 @@ export class GenRankClient {
     language: "ko" | "en" = "ko",
     limit = 10
   ): Promise<ApiEnvelope<EntitySearchResponse>> {
-    if (!this.isLive) {
-      return this.wrapDemo(searchDemoEntities(q));
-    }
+    this.requireLive();
     return this.requestLive<EntitySearchResponse>("/entities/search", { q, language, limit }, this.defaultTtlMs);
   }
 
@@ -427,11 +385,7 @@ export class GenRankClient {
     language: "ko" | "en" = "ko",
     hops = 0
   ): Promise<ApiEnvelope<EntityOverviewResponse>> {
-    if (!this.isLive) {
-      const data = getDemoEntityOverview(idOrSlug);
-      if (!data) throw new GenRankApiError(404, "NOT_FOUND", `Entity not found: ${idOrSlug}`);
-      return this.wrapDemo(data);
-    }
+    this.requireLive();
     try {
       return await this.requestLive<EntityOverviewResponse>(
         `/entities/${encodeURIComponent(idOrSlug)}/overview`,

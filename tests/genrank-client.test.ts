@@ -13,14 +13,15 @@ function jsonResponse(body: unknown, status = 200, headers: Record<string, strin
 }
 
 describe("GenRankClient", () => {
-  it("uses demo mode cleanly when apiKey is empty", async () => {
+  it("throws API_KEY_REQUIRED when apiKey is empty without falling back to demo data", async () => {
     const fetchSpy = vi.fn();
     const client = new GenRankClient({ apiKey: "", fetchFn: fetchSpy as unknown as typeof fetch });
     expect(client.isLive).toBe(false);
 
-    const env = await client.getModels("ko");
-    expect(env.mode).toBe("demo");
-    expect(env.data.models.length).toBeGreaterThan(0);
+    await expect(client.getModels("ko")).rejects.toMatchObject({
+      status: 503,
+      code: "API_KEY_REQUIRED",
+    });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
