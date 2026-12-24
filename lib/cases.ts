@@ -2,13 +2,22 @@ import type {SplitBrandRow as Brand} from "@/types/genrank";
 
 export type Suspect=Pick<Brand,"id"|"name"|"slug"|"cells">;
 export function makeCases(input:Suspect[]){
- const rows=input.filter(r=>r.id&&r.slug&&r.name&&r.cells.length>0&&r.cells.length<=8&&
-   new Set(r.cells.map(c=>c.model_id)).size===r.cells.length&&r.cells.every(c=>
-    c.name&&c.model_id&&Number.isSafeInteger(c.mentions)&&Number.isSafeInteger(c.trials)&&
+ if(!Array.isArray(input)||input.length>80)return [];
+ const rows=input.filter(r=>r?.id&&r.id!=="unknown"&&r.slug&&r.name&&Array.isArray(r.cells)&&r.cells.length>0&&r.cells.length<=8&&
+   new Set(r.cells.map(c=>c?.model_id)).size===r.cells.length&&r.cells.every(c=>
+    c?.name&&c.model_id&&Number.isSafeInteger(c.mentions)&&Number.isSafeInteger(c.trials)&&
     c.trials>0&&c.mentions>=0&&c.mentions<=c.trials));
  if(!rows.length)return [];
- const models=rows[0].cells.map(c=>c.model_id);
- const pool=rows.filter(r=>r.cells.length===models.length&&models.every(id=>r.cells.some(c=>c.model_id===id)))
+ // A partial first row must not exclude all the complete records.
+ const groups=new Map<string,Suspect[]>();
+ for(const row of rows){
+   const key=JSON.stringify(row.cells.map(c=>c.model_id).sort());
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key)!.push(row);
+ }
+ const cohort=[...groups.values()].sort((a,b)=>b.length-a.length||b[0].cells.length-a[0].cells.length)[0];
+ const models=cohort[0].cells.map(c=>c.model_id);
+ const pool=cohort
   .map(r=>({...r,cells:models.map(id=>r.cells.find(c=>c.model_id===id)!)}));
  if(pool.length<2||pool.length>80||new Set(pool.map(r=>r.id)).size!==pool.length)return [];
  const sets=Array.from({length:1<<models.length},(_,mask)=>models.map((_,i)=>i).filter(i=>mask&(1<<i))).sort((a,b)=>a.length-b.length);

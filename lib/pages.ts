@@ -12,7 +12,7 @@ export type View = keyof typeof views;
 export const origin = new URL(process.env.NEXT_PUBLIC_SITE_URL ||
   (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL ? "https://" + process.env.VERCEL_URL :
   process.env.VERCEL_PROJECT_PRODUCTION_URL ? "https://" + process.env.VERCEL_PROJECT_PRODUCTION_URL : "http://localhost:3000"));
-const keys = ["v3", process.env.GENRANK_API_KEY?.trim() ? "live" : "demo"];
+const keys = ["v3", process.env.GENRANK_API_KEY?.trim() ? "live" : "demo-classroom-v1"];
 const ttl = { revalidate: 21600 };
 const bootstrap = unstable_cache(async () => {
   const boot = await loadBootstrap();

@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
+import { origin } from "@/lib/pages";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 import "./lab.css";
 import "./proof.css";
 
 export const metadata: Metadata = {
-  title: "보도자료 교정실 | AI 편향 레이더",
+  metadataBase: origin,
+  title: "미결 사건부 · AI 언급 기록으로 푸는 교실 추리극",
   description:
-    "보도자료 속 비교 문장을 검산하고 반례를 확인할 자료를 찾습니다. 출처: GenRank.com",
+    "미디어 수업 첫 3분, 단서를 하나씩 열어 이름을 밝혀 보세요. 증거 불충분도 정답입니다. 출처: GenRank.com",
 };
 
 export default function RootLayout({

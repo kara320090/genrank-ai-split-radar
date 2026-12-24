@@ -212,7 +212,8 @@ const DEMO_SEEDS: DemoCategorySeed[] = [
         website: "https://www.bhc.co.kr",
         score: 71.8,
         prevRank: 4,
-        mentions: [12, 11, 13, 15, 17, 16],
+        // In the offline exercise each half matches another row, only their intersection is unique.
+        mentions: [13, 12, 14, 14, 10, 9],
         ranks8w: [3, 4, 4, 4, 5, 4, 4, 5],
       },
       {
