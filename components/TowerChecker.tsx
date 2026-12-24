@@ -401,9 +401,14 @@ export function TowerChecker({ cat, label, period, week, stale, entries }: Props
                 GenRank 브랜드 원문 ↗
               </a>
               {selected.topQuestions[0] && (
-                <a href={source("q", selected.topQuestions[0].slug)} target="_blank" rel="noreferrer">
-                  “{selected.topQuestions[0].text}” ↗
-                </a>
+                <>
+                  <a href={source("q", selected.topQuestions[0].slug)} target="_blank" rel="noreferrer">
+                    “{selected.topQuestions[0].text}” ↗
+                  </a>
+                  <a href={`/question/${selected.row.id}/${selected.topQuestions[0].slug}`}>
+                    질문별 상세 →
+                  </a>
+                </>
               )}
             </div>
 

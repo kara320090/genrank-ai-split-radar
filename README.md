@@ -6,7 +6,7 @@
 
 **GenRank.com API v2**　`GET /api/v2/categories/{key}/matrix` (`products-vehicles-ev`, `products-vehicles-suvs`, `products-vehicles-cars`)로 상위 15종씩 총 45대의 AI 서비스별 언급 수·시도 수·언급률을 읽고, `GET /api/v2/entities/{id}/overview`로 실제 추천 질문(`도심용 소형 전기차 추천해 줘`, `소형 SUV 추천해 줘`, `고급 세단 추천해 줘` 등)을 연결합니다. `GET /api/v2/models` · `/api/v2/runs` · `/api/v2/categories`와 분야별 `/rankings`, `/history`, `/citations`, `/api/v2/entities/search`도 서버에서 6시간 캐시(`unstable_cache`, ETag 304 재검증)와 함께 사용합니다. API 키는 서버 환경 변수에서만 읽습니다.
 
-[라이브 서비스 열기](https://genrank-ai-split-radar.vercel.app/) · [전기차 원문](https://www.genrank.com/ko-kr/c/products-vehicles-ev) · [SUV 원문](https://www.genrank.com/ko-kr/c/products-vehicles-suvs) · [승용차·세단 원문](https://www.genrank.com/ko-kr/c/products-vehicles-cars)
+[라이브 서비스 열기](https://genrank-ai-split-radar.vercel.app/) · [시연 영상 (MP4)](https://genrank-ai-split-radar.vercel.app/demo-tower.mp4) · [전기차 원문](https://www.genrank.com/ko-kr/c/products-vehicles-ev) · [SUV 원문](https://www.genrank.com/ko-kr/c/products-vehicles-suvs) · [승용차·세단 원문](https://www.genrank.com/ko-kr/c/products-vehicles-cars)
 
 ## 이번 주 실측 발견 (2026-11-29 ~ 2026-12-20 · 4주 누적)
 
