@@ -20,15 +20,19 @@
 
 개별 사건 주소 형식 `/case/측정주/사건번호` · [질문 검산과 오류 화면](components/Reveal.tsx) · [분모 검증](tests/reveal.test.ts)
 
-<img src="docs/question-reveal.jpg" alt="분야 전체 21/192가 같은 두 브랜드가 개별 질문 21/24에서 갈라진 반전 수사 화면" width="76%">
+<img src="docs/evidence-report.jpg" alt="첫 HTML에 서버 렌더링된 이번 주 실측 반전 보고서 — 신전떡볶이·파파존스 21/192 vs 서로 다른 최다 언급 질문 21/24" width="84%">
 
 교사는 근거와 원문을 공유하거나 현재 결과를 담은 다음 주 자동 비교 링크(`/replay/[분야]#기록`)와 수업 일정(.ics)을 내려받을 수 있습니다. 기기에서 직접 일정을 가져와야 등록되며, 다음 측정 주에 재방문하면 상단 복귀 배너나 일정 링크에서 이전 분수·비율과 최신 기록을 나란히 자동 비교합니다([재검증 로직](lib/revisit.ts) · [비교 화면](components/Revisit.tsx)). 질문 자료가 비었거나 3초 넘게 지연되거나 조회에 실패해도 원래 판정은 남고 재시도할 수 있습니다.
+
+<img src="docs/revisit-compare.jpg" alt="다음 측정 주 자동 재검증 비교 화면 — 이전 주 대비 +12.5%p 증감과 질문 유지·변경 확인" width="80%">
 
 ## 두 모둠이 각각 다섯 후보를 찾았다. 겹치는 이름은?
 
 교사용 화면 `/classroom/services-restaurant-brands` · [모둠을 나누는 알고리즘](lib/lesson.ts) · [수업 진행과 활동지](components/Classroom.tsx) · [모둠 코드 자동 대조](components/AnswerBoard.tsx) · [코드 생성·검산](lib/answers.ts)
 
-<img src="docs/classroom.jpg" alt="교사용 두 모둠 협력 추리 화면" width="72%"> <img src="docs/mobile-team-a.jpg" alt="390픽셀 휴대폰 A 모둠 수사 기록지" width="18%">
+<img src="docs/teacher-compare.jpg" alt="교사용 A/B 대조 코드 실시간 자동 비교 — 공통 후보 2개(신전떡볶이·파파존스)와 원문 링크" width="72%"> <img src="docs/mobile-sticky.jpg" alt="390픽셀 휴대폰 A 모둠 — 상단 고정 익명 기록 헤더와 하단 대조 코드" width="22%">
+
+<img src="docs/pdf-sheets.jpg" alt="실측 데이터로 즉시 생성한 3쪽 A4 PDF — A 모둠, B 모둠, 교사용 해설" width="88%">
 
 외식 사건 01에서 A는 GPT-6 Luna와 Claude Haiku 5.5로 이름 다섯 개를 찾습니다. B는 Naver AI Tab만 보고 다른 다섯 개를 찾습니다. 두 명단을 대조하면 신전떡볶이와 파파존스가 남습니다. 답변 원문을 보지 않고 두 브랜드를 구분할 수 있을까요?
 
@@ -54,7 +58,7 @@
 
 ## 예외 처리와 데이터 출처
 
-3초 이상 지연 시 기다리기와 재시도, 빈 결과나 공통 서비스 부족 시 원문과 재조회, API 오류 시 복구 버튼을 표시합니다. 임시 저장 자료를 쓰면 표시합니다. 단서 옆의 카테고리 원문과 제외 사유 옆의 브랜드별 GenRank.com 원문에서 다시 확인할 수 있습니다.
+프로덕션 API 클라이언트([lib/genrank-client.ts](lib/genrank-client.ts))는 하드코딩된 예시 데이터로 폴백하지 않습니다. `GENRANK_API_KEY` 누락 또는 장애 시 오류를 숨기지 않고 그대로 알립니다. 메인 사건부([CaseRoom.tsx](components/CaseRoom.tsx)) 안에 **실측 API 동기화** 버튼을 두어 3초 이상 지연·빈 결과·API 오류(503 등) 발생 시 기존 화면을 유지한 채 `다시 시도` 복구 UI를 표시합니다. 모든 단서와 반전 근거 옆에 측정 주·분야 원문·브랜드별·질문별 `GenRank.com` 원문 링크를 배치했습니다.
 
 <img src="docs/error-recovery.jpg" alt="API 오류 안내와 다시 시도 복구 화면" width="76%">
 
