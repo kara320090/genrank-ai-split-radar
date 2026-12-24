@@ -23,6 +23,8 @@
   font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   line-height: 1.55;
   overflow-x: clip;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 .hl-top-bar {

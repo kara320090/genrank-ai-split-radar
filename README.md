@@ -1,43 +1,46 @@
-# 타워 못 들어가요 · AI가 추천한 도심차, 우리 건물 기계식 주차장에 들어갈까?
+# 이렇게 들려요 · 부모님 귀로 먼저 들어 보는 AI 추천 보청기
 
-신차 구매·전시장 방문 전, **GenRank.com AI가 추천한 전기차·SUV·세단 45종**을 **대한민국 국토교통부 주차장법 시행규칙 제16조의2 기계식 주차장 법정 규격** 및 **제조사 국내 공식 제원표(mm/kg)**와 즉시 대조해 진입 가능 여부를 판정합니다.
+AI가 추천한 보청기나 음성증폭기를 결제하기 전에, **노인성 고주파 난청 귀·공산품 음성증폭기·맞춤 피팅 보청기 소리를 내 귀로 직접 비교**하고 **GenRank.com API v2 실제 AI 답변 원문 24편**에서 빠진 핵심 정보(고주파 자음 손실·국민건강보험 급여·음성증폭기 혼입)를 확인하는 서비스입니다.
 
-**실행 방법**　Node.js 22에서 `npm ci` 후 `.env.local`에 `GENRANK_API_KEY`를 설정하고 `npm run dev` → `http://localhost:3000`을 엽니다. 프로덕션 API 클라이언트([lib/genrank-client.ts](lib/genrank-client.ts))는 하드코딩된 예시 데이터로 폴백하지 않으며, 키 누락·장애 시 오류와 `다시 시도` 버튼을 표시합니다. `npm test`, `npm run typecheck`, `npm run build`로 검증합니다.
+**실행 방법**　Node.js 22에서 `npm ci` 후 `.env.local`에 `GENRANK_API_KEY`를 설정하고 `npm run dev` → `http://localhost:3000`을 엽니다. 프로덕션 API 클라이언트([lib/genrank-client.ts](lib/genrank-client.ts))는 예시 데이터 폴백 없이 실측 API만 호출하며, 키 누락·빈 응답·3초 지연·API 오류를 화면에 그대로 알리고 `다시 시도` 버튼을 제공합니다. `npm run typecheck`, `npm test`, `npm run build`로 검증합니다.
 
-**GenRank.com API v2**　`GET /api/v2/categories/{key}/matrix` (`products-vehicles-ev`, `products-vehicles-suvs`, `products-vehicles-cars`)로 상위 15종씩 총 45대의 AI 서비스별 언급 수·시도 수·언급률을 읽고, `GET /api/v2/entities/{id}/overview`로 실제 추천 질문(`도심용 소형 전기차 추천해 줘`, `소형 SUV 추천해 줘`, `고급 세단 추천해 줘` 등)을 연결합니다. `GET /api/v2/models` · `/api/v2/runs` · `/api/v2/categories`와 분야별 `/rankings`, `/history`, `/citations`, `/api/v2/entities/search`도 서버에서 6시간 캐시(`unstable_cache`, ETag 304 재검증)와 함께 사용합니다. API 키는 서버 환경 변수에서만 읽습니다.
+**GenRank.com API v2**　`GET /api/v2/runs` · `GET /api/v2/categories/products-health-hearing/questions` · `GET /api/v2/categories/products-health-hearing/matrix` · `GET /api/v2/questions/results` · `GET /api/v2/questions/{slug}/results` (직전 주 비교 포함) · `GET /api/v2/entities/{id}/overview`를 서버에서 6시간 캐시(`unstable_cache`, ETag 304 재검증)와 함께 호출합니다. API 키는 서버 환경 변수에서만 읽습니다.
 
-[라이브 서비스 열기](https://genrank-ai-split-radar.vercel.app/) · [시연 영상 (MP4)](https://genrank-ai-split-radar.vercel.app/demo-tower.mp4) · [전기차 원문](https://www.genrank.com/ko-kr/c/products-vehicles-ev) · [SUV 원문](https://www.genrank.com/ko-kr/c/products-vehicles-suvs) · [승용차·세단 원문](https://www.genrank.com/ko-kr/c/products-vehicles-cars)
+[라이브 서비스 열기](https://genrank-ai-split-radar.vercel.app/) · [시연 영상 (소리 포함 MP4)](https://genrank-ai-split-radar.vercel.app/demo-hearing.mp4) · [보청기 카테고리 원문](https://www.genrank.com/ko-kr/c/products-health-hearing) · [대표 질문 원문](https://www.genrank.com/ko-kr/q/health-hearing-best-general-2)
 
-## 이번 주 실측 발견 (2026-11-29 ~ 2026-12-20 · 4주 누적)
+## 이번 주 실측 발견 (2026-11-29 ~ 2026-12-20 · 4주 누적 · 최신 주 2026-12-20)
 
-- **전기차 상위 15대** → 구형 오피스텔·상가 **중형 기계식**(전장 5,050 × 전폭 1,900 × 전고 1,550mm · 1,850kg) **진입 불가 13대 · 통과 단 2대 (13%)** (`기아 EV3` 전고 `+10mm`, `현대 캐스퍼 일렉트릭` 전고 `+25mm`, `테슬라 Model Y` 전폭·전고·중량 3개 항목 초과 / 통과 대안: `현대 아이오닉 6`, `Tesla Model 3`)
-- **SUV·크로스오버 상위 15대** → 중형 기계식 **진입 불가 14대 · 통과 단 1대 (7%)**. `Kia EV9`(2,550kg)는 2024년 8월 개정 대형 EV 완화 규격(2,350kg)마저 `+200kg` 초과
-- **승용차·세단 상위 15대** → 중형 기계식 **진입 불가 5대 · 통과 10대 (67%)** (`BMW 5시리즈` 전장 `+10mm`, `기아 K8` 5,050mm 경계 턱걸이 주의)
+GenRank.com이 수집한 보청기 질문 4종 × AI 서비스 6곳 = **실제 AI 답변 24편 원문 전수 검사** ([lib/hearing.ts](lib/hearing.ts)):
 
-<img src="docs/tower-home.jpg" alt="타워 못 들어가요 데스크톱 첫 화면 — 전기차 15대 중 중형 기계식 진입 불가 13대와 CAD 단면도" width="76%"> <img src="docs/tower-mobile.jpg" alt="390px 모바일 화면 — 단면도·4축 판정 카드·대안 차종" width="20%">
+- **고주파 자음 손실(`ㅅ·ㅊ·ㅌ`) 설명: 24편 중 단 2편 (8.3%), 누락 22편 (91.7%)** — `티 안 나는 초소형 보청기 추천해 줘`(0/6편)·`가성비 좋은 충전식 보청기 뭐 있어?`(0/6편) 모두 **0편**. `GPT-6 Luna`(0/4), `Claude Haiku 5.5`(0/4), `Google AI Overviews`(0/4), `Naver AI Tab`(0/4) 모두 0편.
+- **국민건강보험 급여 금액(117.9만~131만 원) 명시: 24편 중 단 5편 (20.8%), 누락 19편 (79.2%)** — `Claude Haiku 5.5`·`Naver AI Briefing`·`Naver AI Tab`은 각 **0/4편**.
+- **공산품 음성증폭기 혼입: 24편 중 7편 (29.2%)** — `Naver AI Tab`은 **4/4편 전원(100%)** 쇼핑 공산품 음성증폭기를 섞었으며 피팅 언급 `0/4편`, 급여 언급 `0/4편`.
+- **해외 비처방 OTC 혼입: 1편** (`Claude Haiku 5.5`, 미국 시장 기준 제품).
+- **직전 주(`2026-12-13`) 대비 변화** — 대표 질문(`부모님께 해드리기 좋은 보청기 추천해 줘`)의 고주파 설명은 `2/6 → 1/6편`, 급여 금액 명시는 `2/6 → 3/6편`.
 
-## 핵심 기능과 즉시 이어지는 행동
+<img src="docs/hearing-home.jpg" alt="이렇게 들려요 데스크톱 첫 화면 — 실시간 청력 시뮬레이터와 청력도 SVG" width="76%"> <img src="docs/hearing-mobile.jpg" alt="390px 모바일 화면 — 가로 넘침 0px, 버튼 높이 48px 이상" width="20%">
 
-1. **법정 4종 프리셋 + 내 건물 표지판 직접 입력**: 중형(1,850kg) / 대형 승용(2,200kg) / 대형 SUV(1,900mm) / 2024 개정 대형(2,350kg) 전환, `전장·전폭·전고·중량` 직접 입력(`localStorage` 저장), `루프랙(+80mm)` · `사이드미러 펼침(+220mm)` · `롱레인지/AWD 트림` 토글 즉시 재판정.
-2. **실측 CAD 단면도 SVG + 하중 계기판**: [PalletDiagram.tsx](components/PalletDiagram.tsx)가 정면도(전폭×전고)·측면도(전장×전고)와 공차중량 계기판을 mm/kg 비율로 렌더링해 초과 구간을 적색으로 표시합니다.
-3. **통과 대안 · 확인 문자 · 1쪽 A4 PDF · 일정(.ics)**: 진입 불가 판정 시 같은 분야에서 통과하는 AI 추천 대안으로 바로 전환하고, 관리실·딜러 확인 문자 복사, **1쪽 A4 제원 확인 카드 PDF**(`/sheets/tower/[분야]/[규격]/[차종]`, [lib/tower-pdf.ts](lib/tower-pdf.ts)), 시승·주차 확인 일정(`.ics`) 다운로드로 이어집니다.
-4. **차종별 개별 SSR 주소 & 검색 노출**: `/`, `/tower/[분야]`(3종), `/car/[분야]/[차종]`(45종), `/question/[id]/[slug]`(상위 추천 질문)마다 고유 제목·설명·canonical·1200×630 동적 OG 이미지를 제공합니다(`/sitemap.xml` **64개 URL**, `/sheets/`·`/api/`·`/replay/`만 `robots.txt`/`noindex` 제외).
-5. **목록에 없는 차 직접 판정 + 명시적 오류 복구**: 어떤 차종이든 전장·전폭·전고·중량을 입력해 단면도로 판정할 수 있으며, `실측 API 동기화` 버튼으로 3초 지연·빈 결과·503 API 오류 시 기존 판정을 유지한 채 `다시 시도` 복구 UI를 표시합니다.
+## 핵심 기능과 바로 이어지는 행동
 
-<img src="docs/tower-car-detail.jpg" alt="기아 EV3 차종별 SSR 상세 페이지 — 법정 주차장 4종 매트릭스" width="48%"> <img src="docs/tower-pdf.jpg" alt="실측 데이터로 즉시 생성된 1쪽 A4 제원 확인 카드 PDF" width="48%">
+1. **실시간 Web Audio 청각 체험 (첫 화면 1탭)**: [HearingLab.tsx](components/HearingLab.tsx)에서 `[식당 대화 바로 듣기]`(한국어 음성 샘플 3종: 식당 대화·TV 뉴스·손주 전화) 또는 `[내 목소리 3초 말하기]`(기기 내 로컬 처리, 서버 전송 없음)를 재생한 채 **정상 귀 / 부모님 귀(고주파 난청) / AI 추천 공산품 음성증폭기 / 맞춤 피팅 보청기**를 즉시 전환하며 [청력도 SVG](components/AudiogramCanvas.tsx)(한국어 말소리 바나나)와 함께 비교합니다.
+2. **질문별·브랜드별 AI 답변 원문 감사**: 4개 질문 전용 SSR 페이지(`/hearing/[slug]`)와 15개 브랜드 전용 SSR 페이지(`/aid/[slug]`)에서 실제 AI 답변 발췌, 누락 태그, 함께 거론된 브랜드, GenRank 브랜드·질문·출처 원문 링크를 제공합니다(`/sitemap.xml` **21개 URL**, 고유 제목·설명·canonical·1200×630 동적 OG 이미지).
+3. **2026 국민건강보험 보청기 급여 계산기**: 청각장애 등록·기초수급/차상위·5년 내 수급 이력·만 19세 미만 양측 조건에 따라 **최대 117만 9천 원 ~ 131만 원(양측 최대 262만 원)**과 3단계 절차를 즉시 계산합니다.
+4. **상담 카드 PDF · 3단계 일정 · 재방문 루프**: **1쪽 A4 이비인후과·보청기 센터 상담 카드 PDF**(`/sheets/hearing/[slug]`, [lib/hearing-pdf.ts](lib/hearing-pdf.ts)), **청력검사(+2일) · 비교 피팅(+14일) · 4주 재조정(+42일) 일정(`.ics`)**, 가족 체험 링크 복사(`?mode=&loss=&q=`), 기기 저장 점검 체크리스트와 지난 방문 측정 주 비교 배너를 제공합니다.
 
-## 예외 처리와 반응형 설계
+<img src="docs/hearing-audit.jpg" alt="GenRank AI 답변 원문 실측 화면 — 고주파 누락·급여 금액·해외 OTC 혼입 태그" width="54%"> <img src="docs/hearing-pdf.jpg" alt="실측 데이터로 생성된 1쪽 A4 이비인후과 상담 카드 PDF" width="42%">
 
-- 아스팔트 먹색(`#141a1d`)·안전 황색(`#f59e0b`)·경고 적색(`#b91c1c`)·통과 청록(`#0f766e`)의 주차 표지판 시각 체계를 적용해 흔한 AI 대시보드 패턴을 배제했습니다.
-- 860px/600px 브레이크포인트로 390px 모바일에서 1열 카드·44px 이상 터치 타깃으로 전환되며, 가로 스크롤 넘침 없이 단면도와 판정표를 읽을 수 있습니다([app/tower.css](app/tower.css)).
+## 디자인과 안정성 검증
 
-<img src="docs/tower-error.jpg" alt="실측 API 503 오류 안내와 다시 시도 복구 UI 및 15대 전체 판정표" width="84%">
+- 따뜻한 임상 종이 바탕(`#f9f6f0`)·먹색(`#1c1917`)·청록(`#0f766e`)·테라코타(`#c2410c`)와 `Pretendard` 서체, `word-break: keep-all`을 적용해 흔한 AI 그라데이션·이모지·박스 격자를 배제했습니다.
+- **390×844 모바일 실측**: `scrollWidth=390 / innerWidth=390`(**가로 넘침 0px**), 주요 터치 버튼 최소 높이 **`48px`** (`9개 버튼 실측`).
+- **명시적 오류·빈 응답·지연 안내**: SSR 홈/질문/브랜드 페이지([app/page.tsx](app/page.tsx), [app/loading.tsx](app/loading.tsx))와 클라이언트 `실측 API 다시 확인` 바가 모두 **빈 결과(0편)·3초 지연·API 오류(`다시 시도`)** 상태를 숨기지 않고 안내합니다.
+- **자동 테스트**: `tests/hearing.test.ts`(청력 필터 프로파일, 답변 원문 감사기, 건보 급여 계산기, 3단계 `.ics`, 1쪽 A4 PDF) 포함 **15개 파일 98개 테스트 통과** (`npm test`), `tsc --noEmit` 오류 0건, `next build` 통과.
 
-## 근거 출처 및 테스트
+<img src="docs/hearing-aid-detail.jpg" alt="Phonak 브랜드별 SSR 상세 페이지" width="76%">
 
-- 추천 데이터: **GenRank.com API v2** (`2026-11-29 ~ 2026-12-20 · 4주 누적`, 모든 행에 측정 주·브랜드 원문·질문 원문 링크)
-- 법령 기준: 국토교통부 **주차장법 시행규칙 제16조의2** (기계식주차장 규모 및 구조기준, 2024.08 전기차 하중 완화 개정 반영)
-- 차량 제원: 현대자동차·기아·제네시스·테슬라코리아·BMW코리아·볼보자동차코리아·메르세데스-벤츠코리아·한국GM·BYD 공식 카탈로그 기준(옵션 및 실제 타워 허용 오차에 따라 현장 결과는 달라질 수 있습니다.)
-- 자동 테스트: `tests/tower.test.ts` 포함 **14개 파일 92개 테스트 통과** (`npm test`), `tsc --noEmit` 오류 0건, `next build` 통과.
+## 근거 출처
 
-[기존 보도자료 교정실·추리 수업 아카이브 및 API 상세](docs/EDITOR.md)
+- 추천 데이터: **GenRank.com API v2** (`2026-11-29 ~ 2026-12-20 · 4주 누적`, 모든 행에 측정 주·원문 링크)
+- 급여 기준: 국민건강보험공단 장애인 보조기기(보청기) 급여 공개 안내(기준액 편측 131만 원, 5년 1회)
+- 청력 모델: ISO 7029 노인성 고주파 난청 근사 청력도(교육·상담용 참고 필터이며 의학적 진단을 대신하지 않습니다)
+- 서체·PDF: Pretendard, `pdf-lib`, `@pdf-lib/fontkit`
