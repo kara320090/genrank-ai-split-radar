@@ -7,9 +7,9 @@ import "./proof.css";
 
 export const metadata: Metadata = {
   metadataBase: origin,
-  title: "미결 사건부 · AI 언급 기록으로 푸는 교실 추리극",
+  title: "타워 못 들어가요 · AI가 추천한 도심차, 기계식 주차장에 들어갈까?",
   description:
-    "미디어 수업 첫 3분, 단서를 하나씩 열어 이름을 밝혀 보세요. 증거 불충분도 정답입니다. 출처: GenRank.com",
+    "GenRank.com AI 추천 전기차·SUV·세단 45종을 국토교통부 주차장법 시행규칙 제16조의2 기계식 주차장 규격과 공식 제원표로 즉시 판정합니다. 출처: GenRank.com",
 };
 
 export default function RootLayout({

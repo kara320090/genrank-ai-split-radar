@@ -1,20 +1,26 @@
-import {makeCases} from "@/lib/cases";
-import {topics} from "@/lib/lesson";
-import { origin, resolvePage, resolveSpotlightEvidence } from "@/lib/pages";
-import { route } from "@/lib/mix";
+import { origin } from "@/lib/pages";
+import { VEHICLE_CATEGORIES, type VehicleCategoryKey } from "@/lib/tower";
+import { loadTowerCategory } from "@/lib/tower-data";
+
 export const revalidate = 21600;
+
 export default async function sitemap() {
-  try {
-    const page = await resolvePage("/");
-    const {matrix,splitAnalysis}=page.category.data;
-    const rows=splitAnalysis?.rows??[];
-    const cases=matrix?makeCases(rows).map((_,i)=>route("case",matrix.window.to_week,i+1)):[];
-    const spotlight=matrix?await resolveSpotlightEvidence(rows.map(({id,slug,name,cells})=>({id,slug,name,cells})),matrix.window):[];
-    const questions=spotlight.map(({row,q})=>route("question",row.id,q.slug));
-    return ["/", ...cases, ...questions, ...page.boot.data.categories.categories.filter(c=>Object.hasOwn(topics,c.key)).map(c=>route("classroom",c.key)),route("proof",page.category.data.category.key), ...page.boot.data.categories.categories.map(c=>route("category",c.key)),
-      ...(page.category.data.matrix?.rows ?? []).map(r=>route("brand",r.id))
-    ].map(p=>({url:new URL(p,origin).href}));
-  } catch {
-    return [{ url: origin.href }];
+  const urls: string[] = ["/"];
+  const keys = Object.keys(VEHICLE_CATEGORIES) as VehicleCategoryKey[];
+  for (const key of keys) {
+    urls.push(`/tower/${key}`);
   }
+  try {
+    const settled = await Promise.allSettled(keys.map((k) => loadTowerCategory(k)));
+    for (const res of settled) {
+      if (res.status !== "fulfilled") continue;
+      for (const entry of res.value.entries) {
+        urls.push(`/car/${res.value.cat}/${encodeURIComponent(entry.row.slug)}`);
+        for (const q of entry.topQuestions.slice(0, 1)) {
+          urls.push(`/question/${entry.row.id}/${q.slug}`);
+        }
+      }
+    }
+  } catch {}
+  return Array.from(new Set(urls)).map((p) => ({ url: new URL(p, origin).href }));
 }

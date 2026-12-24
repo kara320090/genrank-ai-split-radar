@@ -1,32 +1,73 @@
-import {resolvePage,resolveSpotlightEvidence,meta,origin} from "@/lib/pages";
-import {periodLabel} from "@/lib/proof";
-import {source} from "@/lib/mix";
-import {CaseRoom} from "@/components/CaseRoom";
-import "./case.css";
-export const revalidate=21600;
-export async function generateMetadata(){
- try{return await meta("/");}
- catch{
-  const title="미결 사건부 · AI 언급 기록으로 푸는 교실 추리극 | AI 편향 레이더";
-  const description="미디어 수업 첫 3분, 단서를 하나씩 열어 이름을 밝혀 보세요. 증거 불충분도 정답입니다. 출처: GenRank.com";
-  const image=new URL("/share/home",origin);
-  return {title,description,alternates:{canonical:origin},openGraph:{title,description,url:origin,locale:"ko_KR",type:"website",images:[{url:image,width:1200,height:630,alt:title}]},twitter:{card:"summary_large_image" as const,title,description,images:[image]}};
- }
+import { origin } from "@/lib/pages";
+import { source } from "@/lib/mix";
+import { loadTowerCategory } from "@/lib/tower-data";
+import { TowerChecker } from "@/components/TowerChecker";
+import "./tower.css";
+
+export const revalidate = 21600;
+
+export function generateMetadata() {
+  const title = "타워 못 들어가요 · AI가 추천한 도심차, 기계식 주차장에 들어갈까?";
+  const description =
+    "GenRank.com AI 추천 전기차·SUV·세단 45종을 국토교통부 주차장법 시행규칙 제16조의2 기계식 주차장 규격 및 제조사 공식 제원표와 실시간 대조합니다. 출처: GenRank.com";
+  const image = new URL("/share/home", origin);
+  return {
+    title,
+    description,
+    alternates: { canonical: origin },
+    openGraph: {
+      title,
+      description,
+      url: origin,
+      locale: "ko_KR",
+      type: "website",
+      images: [{ url: image, width: 1200, height: 630, alt: title }],
+    },
+    twitter: { card: "summary_large_image" as const, title, description, images: [image] },
+  };
 }
-export default async function HomePage(){
- try{
-  const {category,boot}=await resolvePage("/");
-  const {matrix,category:cat,splitAnalysis}=category.data;
-  const rows=(splitAnalysis?.rows??[]).map(({id,slug,name,cells})=>({id,slug,name,cells}));
-  const spotlight=matrix?await resolveSpotlightEvidence(rows,matrix.window):[];
-  return <CaseRoom dates={matrix?.window??{from_week:"",to_week:""}} rows={rows} cat={cat.key} label={cat.name_ko}
-   period={matrix?periodLabel(matrix.window):""} demo={false}
-   stale={category.stale||boot.stale} week={matrix?.window.to_week??""} spotlight={spotlight}/>;
- }catch{
-  return <main className="room"><div className="casewrap notice" role="alert">
-   <h1>GenRank.com API에서 이번 주 측정 자료를 불러오지 못했습니다.</h1>
-   <p>예시 데이터로 대체하지 않고 오류를 그대로 알립니다. 환경 변수(GENRANK_API_KEY) 또는 API 응답 상태를 확인한 뒤 다시 조회해 주세요.</p>
-   <p><a href={source("c","services-restaurant-brands")} target="_blank" rel="noreferrer">GenRank.com 외식 원문 ↗</a>　<a href="/">다시 조회</a></p>
-  </div></main>;
- }
+
+export default async function HomePage() {
+  try {
+    const data = await loadTowerCategory("products-vehicles-ev");
+    return (
+      <TowerChecker
+        cat={data.cat}
+        label={data.label}
+        period={data.period}
+        week={data.week}
+        stale={data.stale}
+        entries={data.entries}
+      />
+    );
+  } catch {
+    return (
+      <main className="tower-app">
+        <div className="tower-hazard-strip" aria-hidden="true" />
+        <div className="tower-shell">
+          <section className="tower-hero" role="alert">
+            <div className="tower-eyebrow">GenRank.com API 연결 오류</div>
+            <h1>이번 주 차량 추천 데이터를 불러오지 못했습니다.</h1>
+            <p className="tower-stat-line">
+              예시 데이터로 대체하지 않고 오류를 그대로 알립니다. GENRANK_API_KEY 설정 또는 API
+              응답 상태를 확인한 뒤 다시 조회해 주세요.
+            </p>
+            <div className="tower-actions" style={{ marginTop: 18 }}>
+              <a className="btn-primary" href="/">
+                다시 조회
+              </a>
+              <a
+                className="btn-outline"
+                href={source("c", "products-vehicles-ev")}
+                target="_blank"
+                rel="noreferrer"
+              >
+                GenRank.com 전기차 원문 ↗
+              </a>
+            </div>
+          </section>
+        </div>
+      </main>
+    );
+  }
 }

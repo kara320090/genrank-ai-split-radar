@@ -34,6 +34,8 @@ const entityData = unstable_cache(async (id: string) => {
   return {mode, stale, cached, fetchedAt, data};
 }, ["entity", ...keys], ttl);
 
+export const getEntityOverviewCached = entityData;
+
 export async function resolveSpotlightEvidence(rows: Suspect[], dates: WindowDates): Promise<SpotlightEvidence[]> {
   const first = makeCases(rows)[0];
   if (!first) return [];
