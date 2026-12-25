@@ -1,5 +1,4 @@
-import { origin } from "@/lib/pages";
-import { source } from "@/lib/mix";
+import { origin, source } from "@/lib/site";
 import { HEARING_CATEGORY_KEY } from "@/lib/hearing";
 import { loadHearingBundle } from "@/lib/hearing-data";
 import { HearingLab } from "@/components/HearingLab";

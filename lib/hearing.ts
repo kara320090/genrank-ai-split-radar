@@ -9,6 +9,8 @@ export type AudioScenarioId = "dinner" | "tv-news" | "phone";
 
 export const HEARING_CATEGORY_KEY = "products-health-hearing";
 export const PRIMARY_HEARING_QUESTION_SLUG = "health-hearing-best-general-2";
+export const NHIS_MAX_ONE_EAR_KRW = 1_310_000;
+export const NHIS_GENERAL_ONE_EAR_KRW = 1_179_000;
 
 export const AUDIOGRAM_FREQUENCIES = [250, 500, 1000, 2000, 4000, 8000] as const;
 export type AudiogramFrequency = (typeof AUDIOGRAM_FREQUENCIES)[number];
@@ -89,6 +91,86 @@ export const AUDIO_SCENARIOS: Array<{
 ];
 
 /**
+ * 10-second dictation blanks targeting high-frequency Korean consonants (ㅅ·ㅊ·ㅌ)
+ */
+export interface DictationBlank {
+  id: string;
+  answer: string;
+  choices: [string, string, string];
+  hint: string;
+}
+
+export interface ScenarioQuiz {
+  scenarioId: AudioScenarioId;
+  parts: string[]; // length = blanks.length + 1
+  blanks: DictationBlank[];
+}
+
+export const SCENARIO_QUIZZES: Record<AudioScenarioId, ScenarioQuiz> = {
+  dinner: {
+    scenarioId: "dinner",
+    parts: ["어머니, 오늘 저녁 ", "에 ", "에서 봬요. ", " 예약도 꼭 챙기세요."],
+    blanks: [
+      { id: "time", answer: "일곱 시", choices: ["일곱 시", "이곱 시", "열 시"], hint: "ㅅ" },
+      { id: "place", answer: "사거리 식당", choices: ["사거리 식당", "가게 앞 집", "삼거리 시장"], hint: "ㅅ" },
+      { id: "clinic", answer: "치과", choices: ["치과", "이과", "피부과"], hint: "ㅊ" },
+    ],
+  },
+  "tv-news": {
+    scenarioId: "tv-news",
+    parts: ["내일 아침 ", " 기온은 ", "까지 떨어지고, ", "가 짙겠습니다."],
+    blanks: [
+      { id: "city", answer: "서울 시내", choices: ["서울 시내", "겨울 비에", "서쪽 이내"], hint: "ㅅ" },
+      { id: "temp", answer: "영하 사 도", choices: ["영하 사 도", "영상 가 도", "영하 팔 도"], hint: "ㅅ" },
+      { id: "dust", answer: "초미세먼지", choices: ["초미세먼지", "오전 소나기", "조기 세탁기"], hint: "ㅊ·ㅅ" },
+    ],
+  },
+  phone: {
+    scenarioId: "phone",
+    parts: ["할아버지, ", "에 ", " 사 들고 찾아뵐게요. 약 ", "에 꼭 드세요."],
+    blanks: [
+      { id: "day", answer: "토요일", choices: ["토요일", "모요일", "금요일"], hint: "ㅌ" },
+      { id: "food", answer: "치킨", choices: ["치킨", "이빈", "쿠키"], hint: "ㅊ·ㅋ" },
+      { id: "dose", answer: "식후 삼십 분", choices: ["식후 삼십 분", "식전 한 시간", "오후 단십 분"], hint: "ㅅ" },
+    ],
+  },
+};
+
+export interface DictationGrade {
+  correct: number;
+  total: number;
+  missedWords: string[];
+  details: Array<{ id: string; answer: string; picked: string; ok: boolean; hint: string }>;
+}
+
+export function gradeDictationQuiz(
+  scenarioId: AudioScenarioId,
+  picks: Record<string, string>,
+): DictationGrade {
+  const quiz = SCENARIO_QUIZZES[scenarioId];
+  const details = quiz.blanks.map((b) => {
+    const picked = picks[b.id] ?? "";
+    const ok = picked === b.answer;
+    return { id: b.id, answer: b.answer, picked, ok, hint: b.hint };
+  });
+  const correct = details.filter((d) => d.ok).length;
+  return {
+    correct,
+    total: quiz.blanks.length,
+    missedWords: details.filter((d) => !d.ok).map((d) => d.answer),
+    details,
+  };
+}
+
+export const ADAPTATION_MILESTONES = [
+  { id: "w1", label: "1주차 · 조용한 집 대화", prompt: "울림·귀 먹먹함 확인" },
+  { id: "w2", label: "2주차 · TV 뉴스 · 전화", prompt: "ㅅ·ㅊ·ㅌ 자음 또렷함 확인" },
+  { id: "w4", label: "4주차 · 시끄러운 식당", prompt: "배경 소음 억제 재조정" },
+] as const;
+
+export type AdaptationRating = "clear" | "okay" | "refit";
+
+/**
  * Korean speech banana guide (ISO 7029 / Korean audiometry approximate centers)
  */
 export const SPEECH_CONSONANTS: Array<{
@@ -104,10 +186,6 @@ export const SPEECH_CONSONANTS: Array<{
   { label: "ㅅ·ㅊ·ㅌ", freq: 5000, db: 28, role: "고주파 마찰·파찰음" },
 ];
 
-/**
- * Threshold in dB HL (0 = acute normal, higher = greater hearing loss)
- * Used to plot the clinical audiogram SVG.
- */
 export const THRESHOLD_DB_HL: Record<HearingLossLevel, Record<HearingMode, number[]>> = {
   mild: {
     normal: [10, 10, 10, 12, 15, 18],
@@ -129,10 +207,6 @@ export const THRESHOLD_DB_HL: Record<HearingLossLevel, Record<HearingMode, numbe
   },
 };
 
-/**
- * Web Audio filter gain/frequency profile for each mode & severity.
- * Gains are in dB relative to neutral speech playback.
- */
 export interface FilterProfile {
   lowShelfDb: number;
   midPeakDb: number;
@@ -178,7 +252,6 @@ export function getFilterProfile(mode: HearingMode, loss: HearingLossLevel): Fil
       masterGain: 0.96,
     };
   }
-  // fitted hearing aid: suppresses low-end rumble and restores 2-6kHz consonant cues
   return {
     lowShelfDb: -8,
     midPeakDb: 5.5,
@@ -195,7 +268,7 @@ export function getThresholdCurve(mode: HearingMode, loss: HearingLossLevel): nu
 }
 
 // ---------------------------------------------------------------------------
-// Real-time GenRank AI Answer Text Auditor
+// Real-time GenRank AI Answer Text Auditor (Latest Week + 4-Week Longitudinal)
 // ---------------------------------------------------------------------------
 
 export interface AnswerAuditFlags {
@@ -236,6 +309,7 @@ export interface AuditTotals {
   warnsTinyLimit: number;
   missingHighFreq: number;
   missingNhisAmount: number;
+  benefitLossRiskAnswers: number;
 }
 
 export interface AuditedQuestionGroup {
@@ -261,6 +335,28 @@ export interface HearingAuditReport {
   answers: AuditedAnswer[];
 }
 
+export interface HearingWeeklyPoint {
+  weekStart: string;
+  totalAnswers: number;
+  mentionsHighFreq: number;
+  mentionsNhisAmount: number;
+  mixesPsapAmplifier: number;
+  mixesForeignOtc: number;
+  benefitLossRiskAnswers: number;
+}
+
+export interface ModelRiskRow {
+  modelId: string;
+  modelName: string;
+  weight: number;
+  totalAnswers: number;
+  highFreqMissingPct: number;
+  nhisMissingPct: number;
+  psapOrOtcCount: number;
+  benefitLossRiskAnswers: number;
+  benefitLossRiskKrw: number;
+}
+
 const RE_HIGH_FREQ = /고주파|자음\s*(손실|구분|분별|뭉개)|어음\s*(명료|인지|분별)/i;
 const RE_NHIS_AMOUNT = /131\s*만|117\.?9\s*만|117만\s*9천|보조기기\s*급여|건강보험\s*보청기\s*급여/i;
 const RE_NHIS_GENERAL = /건강보험|정부\s*지원금|국가\s*보조금|보조기기\s*급여|청각장애\s*등록/i;
@@ -281,6 +377,7 @@ function makeEmptyTotals(): AuditTotals {
     warnsTinyLimit: 0,
     missingHighFreq: 0,
     missingNhisAmount: 0,
+    benefitLossRiskAnswers: 0,
   };
 }
 
@@ -295,6 +392,9 @@ function addFlags(totals: AuditTotals, flags: AnswerAuditFlags) {
   if (flags.mixesPsapAmplifier) totals.mixesPsapAmplifier += 1;
   if (flags.mixesForeignOtc) totals.mixesForeignOtc += 1;
   if (flags.warnsTinyLimit) totals.warnsTinyLimit += 1;
+  if ((flags.mixesPsapAmplifier || flags.mixesForeignOtc) && !flags.mentionsNhisAmount) {
+    totals.benefitLossRiskAnswers += 1;
+  }
 }
 
 export function cleanExcerpt(text: string, maxLen = 180): string {
@@ -397,6 +497,52 @@ export function auditHearingResponses(results: QuestionResultsResponse[]): Heari
   };
 }
 
+export function summarizeWeeklyAudit(report: HearingAuditReport): HearingWeeklyPoint[] {
+  const byWeek = new Map<string, HearingWeeklyPoint>();
+  for (const ans of report.answers) {
+    const wk = ans.weekStart || "unknown";
+    if (!byWeek.has(wk)) {
+      byWeek.set(wk, {
+        weekStart: wk,
+        totalAnswers: 0,
+        mentionsHighFreq: 0,
+        mentionsNhisAmount: 0,
+        mixesPsapAmplifier: 0,
+        mixesForeignOtc: 0,
+        benefitLossRiskAnswers: 0,
+      });
+    }
+    const row = byWeek.get(wk)!;
+    row.totalAnswers += 1;
+    if (ans.flags.mentionsHighFreq) row.mentionsHighFreq += 1;
+    if (ans.flags.mentionsNhisAmount) row.mentionsNhisAmount += 1;
+    if (ans.flags.mixesPsapAmplifier) row.mixesPsapAmplifier += 1;
+    if (ans.flags.mixesForeignOtc) row.mixesForeignOtc += 1;
+    if ((ans.flags.mixesPsapAmplifier || ans.flags.mixesForeignOtc) && !ans.flags.mentionsNhisAmount) {
+      row.benefitLossRiskAnswers += 1;
+    }
+  }
+  return Array.from(byWeek.values()).sort((a, b) => (a.weekStart < b.weekStart ? -1 : 1));
+}
+
+export function buildModelRiskRows(report: HearingAuditReport): ModelRiskRow[] {
+  return report.byModel.map((m) => {
+    const n = m.totals.totalAnswers;
+    const psapOrOtcCount = m.totals.mixesPsapAmplifier + m.totals.mixesForeignOtc;
+    return {
+      modelId: m.modelId,
+      modelName: m.modelName,
+      weight: m.weight,
+      totalAnswers: n,
+      highFreqMissingPct: n > 0 ? Math.round((m.totals.missingHighFreq / n) * 100) : 0,
+      nhisMissingPct: n > 0 ? Math.round((m.totals.missingNhisAmount / n) * 100) : 0,
+      psapOrOtcCount,
+      benefitLossRiskAnswers: m.totals.benefitLossRiskAnswers,
+      benefitLossRiskKrw: m.totals.benefitLossRiskAnswers > 0 ? NHIS_MAX_ONE_EAR_KRW : 0,
+    };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // 2026 NHIS (국민건강보험) Hearing Aid Benefit Calculator
 // ---------------------------------------------------------------------------
@@ -447,7 +593,7 @@ export function calculateNhisBenefit(input: NhisInput): NhisResult {
     };
   }
 
-  const base = input.under19BothEars ? 2620000 : 1310000;
+  const base = input.under19BothEars ? NHIS_MAX_ONE_EAR_KRW * 2 : NHIS_MAX_ONE_EAR_KRW;
   const maxBenefitKrw = input.lowIncome ? base : Math.round(base * 0.9);
   const earsLabel = input.under19BothEars ? "양측 (만 19세 미만 기준 충족)" : "편측 (일반 기준)";
   const rateLabel = input.lowIncome ? "기초생활수급·차상위 100% 지원" : "일반 건강보험 90% 지원";
@@ -494,8 +640,7 @@ export function buildHearingJourneyIcs(
   pageUrl: string,
   baseDate = new Date(),
 ): string {
-  const nowStamp =
-    baseDate.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  const nowStamp = baseDate.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
   const events = [
     {
       offset: 2,
@@ -550,12 +695,16 @@ export function buildFamilyShareNote(
   missingHighFreq: number,
   totalAnswers: number,
   url: string,
+  quizScore?: { correct: number; total: number } | null,
 ): string {
+  const scoreLine = quizScore
+    ? `나는 부모님 귀 10초 받아쓰기에서 ${quizScore.total}개 중 ${quizScore.correct}개 맞혔어!`
+    : `부모님 귀 소리로 10초 받아쓰기를 먼저 해 봐.`;
   return [
-    `[이렇게 들려요 · 부모님 귀로 들어 보기]`,
-    `설정: ${modeLabel} · ${lossLabel} 난청 시뮬레이션`,
-    `이번 주 GenRank AI 보청기 답변 ${totalAnswers}편 중 고주파 자음 손실을 설명하지 않은 답은 ${missingHighFreq}편입니다.`,
-    `보청기·음성증폭기를 고르기 전에 여기서 직접 들어 보고, 건강보험 급여(최대 131만 원)와 1쪽 상담 카드를 확인해 보세요:`,
+    `[이렇게 들려요 · 부모님 귀 10초 받아쓰기]`,
+    `${scoreLine} (${modeLabel} · ${lossLabel})`,
+    `GenRank 4주 AI 보청기 답변 ${totalAnswers}편 중 고주파 자음 손실 설명이 빠진 답이 ${missingHighFreq}편이야.`,
+    `보청기·음성증폭기 고르기 전에 직접 들어 보고, 건강보험 급여(최대 131만 원)와 1쪽 상담 카드를 확인해 봐:`,
     url,
   ].join("\n");
 }

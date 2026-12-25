@@ -1,4 +1,21 @@
-export default function Missing() {
-  return <main className="notice"><h2>지금은 이 항목을 찾을 수 없습니다.</h2>
-    <p>주소를 확인하거나 최신 측정 목록에서 다시 찾아보세요.</p><a href="/">비중 실험으로 이동 →</a></main>;
+export default function NotFound() {
+  return (
+    <main className="hl-app">
+      <div className="hl-top-bar" aria-hidden="true" />
+      <div className="hl-shell">
+        <section className="hl-notice-card">
+          <div className="hl-eyebrow">404 · 페이지를 찾을 수 없음</div>
+          <h1>요청하신 질문 또는 브랜드 페이지가 없습니다.</h1>
+          <p className="hl-lead">
+            첫 화면에서 10초 청각 체험과 이번 주 GenRank 보청기 실측 결과를 확인해 주세요.
+          </p>
+          <div className="hl-cta-row" style={{ marginTop: 20 }}>
+            <a className="hl-btn-primary" href="/">
+              첫 화면으로 돌아가기
+            </a>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
 }

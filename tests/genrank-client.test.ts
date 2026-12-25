@@ -1,6 +1,71 @@
 import { describe, expect, it, vi } from "vitest";
 import { GenRankClient } from "@/lib/genrank-client";
-import { DEMO_MODELS, getDemoEntityOverview } from "@/lib/demo-data";
+
+const FIXTURE_MODELS = {
+  meta: {
+    api_version: "v2",
+    language: "ko" as const,
+    scope: "national" as const,
+    region_id: null,
+    methodology_version: "7.2",
+    week_start: "2026-12-20",
+    measured_at: "2026-12-20T00:00:00Z",
+    generated_at: "2026-12-20T00:00:00Z",
+  },
+  models: [
+    {
+      model_id: "gpt",
+      name: "GPT-6 Luna",
+      provider: "openai",
+      weight: 0.25,
+      effective_from: "2026-01-01",
+      web_search: true,
+      collection: "api" as const,
+    },
+    {
+      model_id: "naver_ai_briefing",
+      name: "Naver AI Briefing",
+      provider: "naver",
+      weight: 0.23,
+      effective_from: "2026-01-01",
+      web_search: true,
+      collection: "serp" as const,
+    },
+  ],
+  retired: [],
+};
+
+const FIXTURE_OVERVIEW = {
+  meta: FIXTURE_MODELS.meta,
+  entity: {
+    id: "ent-phonak",
+    slug: "phonak",
+    name: "Phonak",
+    type: "brand",
+    aliases: ["포낙"],
+    website: "https://www.phonak.com",
+    region_id: null,
+    parent_entity_id: null,
+    categories: [],
+    description: null,
+    region: null,
+    parent: null,
+    score_summary: {
+      inclusion_rate_4w: 0.427,
+      trials_4w: 96,
+      mentions_4w: 41,
+      questions: 4,
+    },
+  },
+  categories: [],
+  questions: [],
+  co_mentions: [],
+  sources: [],
+  regions: [],
+  trend: [],
+  runs: [],
+  partial: [],
+};
 
 function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
@@ -13,7 +78,7 @@ function jsonResponse(body: unknown, status = 200, headers: Record<string, strin
 }
 
 describe("GenRankClient", () => {
-  it("throws API_KEY_REQUIRED when apiKey is empty without falling back to demo data", async () => {
+  it("throws API_KEY_REQUIRED when apiKey is empty without falling back to mock data", async () => {
     const fetchSpy = vi.fn();
     const client = new GenRankClient({ apiKey: "", fetchFn: fetchSpy as unknown as typeof fetch });
     expect(client.isLive).toBe(false);
@@ -31,7 +96,7 @@ describe("GenRankClient", () => {
       const headers = (init?.headers ?? {}) as Record<string, string>;
       expect(headers.Authorization).toBe("Bearer grk_test_key");
       expect(String(input)).toContain("/models?language=ko&scope=national");
-      return jsonResponse(DEMO_MODELS, 200, {
+      return jsonResponse(FIXTURE_MODELS, 200, {
         etag: '"v1-etag"',
         "x-quota-limit": "1000",
         "x-quota-remaining": "999",
@@ -60,7 +125,7 @@ describe("GenRankClient", () => {
     let now = 1_000_000;
     const fetchFn = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse(DEMO_MODELS, 200, { etag: '"abc-123"' }))
+      .mockResolvedValueOnce(jsonResponse(FIXTURE_MODELS, 200, { etag: '"abc-123"' }))
       .mockImplementationOnce(async (_url: RequestInfo | URL, init?: RequestInit) => {
         const headers = (init?.headers ?? {}) as Record<string, string>;
         expect(headers["If-None-Match"]).toBe('"abc-123"');
@@ -84,7 +149,6 @@ describe("GenRankClient", () => {
   });
 
   it("automatically follows 301 MOVED_PERMANENTLY entity redirects", async () => {
-    const overview = getDemoEntityOverview("momstouch")!;
     const fetchFn = vi
       .fn()
       .mockResolvedValueOnce(
@@ -92,20 +156,20 @@ describe("GenRankClient", () => {
           {
             error: "Merged",
             code: "MOVED_PERMANENTLY",
-            redirected_to: { id: "ent-momstouch", slug: "momstouch" },
+            redirected_to: { id: "ent-phonak", slug: "phonak" },
           },
-          301
-        )
+          301,
+        ),
       )
-      .mockResolvedValueOnce(jsonResponse(overview, 200));
+      .mockResolvedValueOnce(jsonResponse(FIXTURE_OVERVIEW, 200));
 
     const client = new GenRankClient({
       apiKey: "grk_test_key",
       fetchFn: fetchFn as unknown as typeof fetch,
     });
 
-    const res = await client.getEntityOverview("old-momstouch-slug", "ko");
-    expect(res.data.entity.slug).toBe("momstouch");
+    const res = await client.getEntityOverview("old-phonak-slug", "ko");
+    expect(res.data.entity.slug).toBe("phonak");
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
@@ -113,11 +177,11 @@ describe("GenRankClient", () => {
     let now = 1_000_000;
     const fetchFn = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse(DEMO_MODELS, 200))
+      .mockResolvedValueOnce(jsonResponse(FIXTURE_MODELS, 200))
       .mockResolvedValueOnce(
         jsonResponse({ error: "Too many requests", code: "RATE_LIMITED" }, 429, {
           "retry-after": "30",
-        })
+        }),
       );
 
     const client = new GenRankClient({
@@ -132,28 +196,31 @@ describe("GenRankClient", () => {
     const fallback = await client.getModels("ko");
     expect(fallback.mode).toBe("live");
     expect(fallback.stale).toBe(true);
-    expect(fallback.data.models.length).toBe(DEMO_MODELS.models.length);
+    expect(fallback.data.models.length).toBe(FIXTURE_MODELS.models.length);
   });
-});
 
-it("does not hit the API again during Retry-After", async () => {
-  let now = 1000;
-  const fetchFn = vi.fn()
-    .mockResolvedValueOnce(jsonResponse({}, 429, {"retry-after":"20"}))
-    .mockResolvedValueOnce(jsonResponse(DEMO_MODELS));
-  const client = new GenRankClient({apiKey: "test", fetchFn, nowFn: () => now});
-  await expect(client.getModels()).rejects.toMatchObject({status: 429});
-  await expect(client.getRuns()).rejects.toMatchObject({status: 429, retryAfter: 20});
-  expect(fetchFn).toHaveBeenCalledTimes(1);
-  now += 20001;
-  expect((await client.getModels()).mode).toBe("live");
-});
+  it("does not hit the API again during Retry-After", async () => {
+    let now = 1000;
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({}, 429, { "retry-after": "20" }))
+      .mockResolvedValueOnce(jsonResponse(FIXTURE_MODELS));
+    const client = new GenRankClient({ apiKey: "test", fetchFn, nowFn: () => now });
+    await expect(client.getModels()).rejects.toMatchObject({ status: 429 });
+    await expect(client.getRuns()).rejects.toMatchObject({ status: 429, retryAfter: 20 });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    now += 20001;
+    expect((await client.getModels()).mode).toBe("live");
+  });
 
-it("keeps upstream stale flags across concurrent and cached reads", async () => {
-  const fetchFn = vi.fn().mockResolvedValueOnce(jsonResponse(DEMO_MODELS, 200, {"x-genrank-stale":"2026-12-13"}));
-  const client = new GenRankClient({apiKey:"test", fetchFn});
-  const both = await Promise.all([client.getModels(), client.getModels()]);
-  expect(both.every(r => r.stale)).toBe(true);
-  expect((await client.getModels()).stale).toBe(true);
-  expect(fetchFn).toHaveBeenCalledTimes(1);
+  it("keeps upstream stale flags across concurrent and cached reads", async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(FIXTURE_MODELS, 200, { "x-genrank-stale": "2026-12-13" }));
+    const client = new GenRankClient({ apiKey: "test", fetchFn });
+    const both = await Promise.all([client.getModels(), client.getModels()]);
+    expect(both.every((r) => r.stale)).toBe(true);
+    expect((await client.getModels()).stale).toBe(true);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
 });

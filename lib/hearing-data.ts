@@ -1,12 +1,15 @@
 import { unstable_cache } from "next/cache";
 import { getSharedGenRankClient } from "./genrank-client";
-import { getEntityOverviewCached } from "./pages";
-import { periodLabel } from "./proof";
+import { getEntityOverviewCached, periodLabel } from "./site";
 import {
   HEARING_CATEGORY_KEY,
   PRIMARY_HEARING_QUESTION_SLUG,
   auditHearingResponses,
+  buildModelRiskRows,
+  summarizeWeeklyAudit,
   type HearingAuditReport,
+  type HearingWeeklyPoint,
+  type ModelRiskRow,
 } from "./hearing";
 import type {
   CategoryQuestionItem,
@@ -36,12 +39,16 @@ export interface HearingBundle {
   categoryLabel: string;
   week: string;
   prevWeek: string | null;
+  weeksAnalyzed: string[];
   period: string;
   stale: boolean;
   cached: boolean;
   fetchedAt: string;
   questions: CategoryQuestionItem[];
   audit: HearingAuditReport;
+  audit4w: HearingAuditReport;
+  weeklyTrend: HearingWeeklyPoint[];
+  modelRiskRows: ModelRiskRow[];
   prevPrimaryAudit: HearingAuditReport | null;
   brands: HearingBrandRow[];
 }
@@ -68,18 +75,18 @@ export const loadHearingBundle = unstable_cache(
           : 0,
       );
 
-    let results: QuestionResultsResponse[] = [];
+    let latestResults: QuestionResultsResponse[] = [];
     let stale = runsEnv.stale || catQsEnv.stale || matrixEnv.stale;
     if (orderedSlugs.length > 0) {
       try {
         const bulkEnv = await client.getBulkQuestionResults(orderedSlugs, "ko");
-        results = bulkEnv.data.results || [];
+        latestResults = bulkEnv.data.results || [];
         stale = stale || bulkEnv.stale;
       } catch {
         const settled = await Promise.allSettled(
           orderedSlugs.map((slug) => client.getQuestionResults(slug, "ko")),
         );
-        results = settled
+        latestResults = settled
           .filter(
             (r): r is PromiseFulfilledResult<Awaited<ReturnType<typeof client.getQuestionResults>>> =>
               r.status === "fulfilled",
@@ -97,23 +104,41 @@ export const loadHearingBundle = unstable_cache(
     ).sort((a, b) => (a > b ? -1 : 1));
 
     const week =
-      results[0]?.week_start ??
+      latestResults[0]?.week_start ??
       matrixEnv.data.window?.to_week ??
       completedWeeks[0] ??
       "";
-    const prevWeek = completedWeeks.find((w) => w < week) ?? null;
+    const priorWeeks = completedWeeks.filter((w) => w < week).slice(0, 3);
+    const prevWeek = priorWeeks[0] ?? null;
 
-    let prevPrimaryAudit: HearingAuditReport | null = null;
-    if (prevWeek && orderedSlugs[0]) {
-      try {
-        const prevEnv = await client.getQuestionResults(orderedSlugs[0], "ko", prevWeek);
-        if ((prevEnv.data.responses || []).length > 0) {
-          prevPrimaryAudit = auditHearingResponses([prevEnv.data]);
-        }
-      } catch {
-        prevPrimaryAudit = null;
-      }
+    // Fetch up to 3 prior weeks for all active questions -> 4-week longitudinal audit (up to 96 answers)
+    let priorResults: QuestionResultsResponse[] = [];
+    if (priorWeeks.length > 0 && orderedSlugs.length > 0) {
+      const jobs = priorWeeks.flatMap((w) =>
+        orderedSlugs.map((slug) => client.getQuestionResults(slug, "ko", w)),
+      );
+      const settled = await Promise.allSettled(jobs);
+      priorResults = settled
+        .filter(
+          (r): r is PromiseFulfilledResult<Awaited<ReturnType<typeof client.getQuestionResults>>> =>
+            r.status === "fulfilled",
+        )
+        .map((r) => r.value.data)
+        .filter((d) => (d.responses || []).length > 0);
     }
+
+    const allResults = [...latestResults, ...priorResults];
+    const audit = auditHearingResponses(latestResults);
+    const audit4w = auditHearingResponses(allResults);
+    const weeklyTrend = summarizeWeeklyAudit(audit4w);
+    const modelRiskRows = buildModelRiskRows(audit4w);
+    const weeksAnalyzed = weeklyTrend.map((w) => w.weekStart);
+
+    const prevPrimaryResults = priorResults.filter(
+      (r) => r.week_start === prevWeek && r.question.slug === orderedSlugs[0],
+    );
+    const prevPrimaryAudit =
+      prevPrimaryResults.length > 0 ? auditHearingResponses(prevPrimaryResults) : null;
 
     const surfaceById = new Map(
       (matrixEnv.data.surfaces || []).map((s) => [s.model_id, s.name]),
@@ -135,7 +160,6 @@ export const loadHearingBundle = unstable_cache(
       })),
     }));
 
-    const audit = auditHearingResponses(results);
     const period = matrixEnv.data.window
       ? periodLabel(matrixEnv.data.window)
       : week
@@ -147,17 +171,21 @@ export const loadHearingBundle = unstable_cache(
       categoryLabel: catQsEnv.data.category?.name_ko ?? "보청기",
       week,
       prevWeek,
+      weeksAnalyzed,
       period,
       stale,
       cached: catQsEnv.cached && matrixEnv.cached,
       fetchedAt: catQsEnv.fetchedAt,
       questions: activeQuestions,
       audit,
+      audit4w,
+      weeklyTrend,
+      modelRiskRows,
       prevPrimaryAudit,
       brands,
     };
   },
-  ["hearing-bundle-v1", "live"],
+  ["hearing-bundle-v2", "live"],
   { revalidate: 21600 },
 );
 

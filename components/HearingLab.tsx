@@ -3,20 +3,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AudiogramCanvas } from "./AudiogramCanvas";
 import {
+  ADAPTATION_MILESTONES,
   AUDIO_SCENARIOS,
   HEARING_MODES,
   LOSS_LEVELS,
   PRIMARY_HEARING_QUESTION_SLUG,
+  SCENARIO_QUIZZES,
   buildFamilyShareNote,
   buildHearingJourneyIcs,
   calculateNhisBenefit,
   getFilterProfile,
+  gradeDictationQuiz,
+  type AdaptationRating,
   type AudioScenarioId,
   type HearingLossLevel,
   type HearingMode,
 } from "@/lib/hearing";
 import type { HearingBundle } from "@/lib/hearing-data";
-import { source } from "@/lib/mix";
+import { source } from "@/lib/site";
 
 type Props = {
   bundle: HearingBundle;
@@ -25,8 +29,16 @@ type Props = {
 
 type SyncState = "idle" | "loading" | "slow" | "empty" | "error" | "ok";
 
-const VISIT_KEY = "ireoke-hearing-visit-v1";
-const JOURNEY_KEY = "ireoke-hearing-journey-v1";
+interface WatchedBrand {
+  slug: string;
+  name: string;
+  savedWeek: string;
+  savedRate: number;
+}
+
+const VISIT_KEY = "ireoke-hearing-visit-v2";
+const WATCH_KEY = "ireoke-hearing-watch-v1";
+const ADAPT_KEY = "ireoke-hearing-adapt-v1";
 
 function makeDistortionCurve(amount: number): Float32Array<ArrayBuffer> {
   const n = 256;
@@ -49,6 +61,11 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
   const [isRecording, setIsRecording] = useState(false);
   const [hasCustomVoice, setHasCustomVoice] = useState(false);
   const [micError, setMicError] = useState("");
+
+  // 10-second dictation quiz state
+  const [picks, setPicks] = useState<Record<string, string>>({});
+  const [revealed, setRevealed] = useState(false);
+
   const [activeQSlug, setActiveQSlug] = useState<string>(
     initialQuestionSlug &&
       bundle.audit.questions.some((q) => q.slug === initialQuestionSlug)
@@ -64,13 +81,10 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
   const [receivedWithin5Years, setReceivedWithin5Years] = useState(false);
   const [under19BothEars, setUnder19BothEars] = useState(false);
 
-  // Revisit & journey persistence
+  // Revisit loop: watchlist + 30-day adaptation log
   const [lastVisitWeek, setLastVisitWeek] = useState<string | null>(null);
-  const [journeyChecks, setJourneyChecks] = useState<[boolean, boolean, boolean]>([
-    false,
-    false,
-    false,
-  ]);
+  const [watchlist, setWatchlist] = useState<WatchedBrand[]>([]);
+  const [adaptLog, setAdaptLog] = useState<Record<string, AdaptationRating>>({});
   const [toast, setToast] = useState("");
 
   // Explicit API sync status
@@ -92,7 +106,6 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
   const bufferCacheRef = useRef<Map<string, AudioBuffer>>(new Map());
   const recorderRef = useRef<MediaRecorder | null>(null);
 
-  // Hydrate shared link query params & revisit state
   useEffect(() => {
     try {
       const sp = new URLSearchParams(window.location.search);
@@ -116,10 +129,10 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
         setLastVisitWeek(prev);
       }
       if (bundle.week) localStorage.setItem(VISIT_KEY, bundle.week);
-      const savedJ = JSON.parse(localStorage.getItem(JOURNEY_KEY) || "null");
-      if (Array.isArray(savedJ) && savedJ.length === 3) {
-        setJourneyChecks([Boolean(savedJ[0]), Boolean(savedJ[1]), Boolean(savedJ[2])]);
-      }
+      const savedWatch = JSON.parse(localStorage.getItem(WATCH_KEY) || "null");
+      if (Array.isArray(savedWatch)) setWatchlist(savedWatch);
+      const savedAdapt = JSON.parse(localStorage.getItem(ADAPT_KEY) || "null");
+      if (savedAdapt && typeof savedAdapt === "object") setAdaptLog(savedAdapt);
     } catch {}
 
     return () => {
@@ -128,7 +141,6 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Update live filter parameters smoothly when mode/loss/noise changes mid-playback
   useEffect(() => {
     const ctx = ctxRef.current;
     if (!ctx) return;
@@ -145,7 +157,9 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
 
   function ensureAudioContext(): AudioContext {
     if (!ctxRef.current) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       ctxRef.current = new AudioCtx();
     }
     if (ctxRef.current.state === "suspended") {
@@ -166,10 +180,11 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
     setIsPlaying(false);
   }
 
-  async function startBufferPlayback(buffer: AudioBuffer) {
+  async function startBufferPlayback(buffer: AudioBuffer, forcedMode?: HearingMode) {
     stopPlayback();
     const ctx = ensureAudioContext();
-    const p = getFilterProfile(mode, loss);
+    const targetMode = forcedMode ?? mode;
+    const p = getFilterProfile(targetMode, loss);
 
     const src = ctx.createBufferSource();
     src.buffer = buffer;
@@ -201,7 +216,6 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
     const masterGain = ctx.createGain();
     masterGain.gain.value = p.masterGain;
 
-    // Gentle café/restaurant ambient murmur (pink-ish filtered noise)
     const noiseLen = ctx.sampleRate * 2;
     const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
     const out = noiseBuf.getChannelData(0);
@@ -249,9 +263,9 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
     setIsPlaying(true);
   }
 
-  async function toggleSamplePlayback(overrideId?: AudioScenarioId) {
+  async function toggleSamplePlayback(overrideId?: AudioScenarioId, forcedMode?: HearingMode) {
     setMicError("");
-    if (isPlaying && !overrideId) {
+    if (isPlaying && !overrideId && !forcedMode) {
       stopPlayback();
       return;
     }
@@ -259,9 +273,12 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
     if (overrideId) {
       setHasCustomVoice(false);
       setScenarioId(overrideId);
+      setPicks({});
+      setRevealed(false);
     }
+    if (forcedMode) setMode(forcedMode);
     if (hasCustomVoice && !overrideId && customBufferRef.current) {
-      await startBufferPlayback(customBufferRef.current);
+      await startBufferPlayback(customBufferRef.current, forcedMode);
       return;
     }
     const sc = AUDIO_SCENARIOS.find((s) => s.id === targetId) ?? AUDIO_SCENARIOS[0];
@@ -275,7 +292,7 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
         buf = await ctx.decodeAudioData(arr);
         bufferCacheRef.current.set(sc.file, buf);
       }
-      await startBufferPlayback(buf);
+      await startBufferPlayback(buf, forcedMode);
     } catch {
       setMicError("음성 샘플을 불러오지 못했습니다. 다시 눌러 주세요.");
     }
@@ -310,6 +327,7 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
           const decoded = await ctx.decodeAudioData(arr);
           customBufferRef.current = decoded;
           setHasCustomVoice(true);
+          setRevealed(true);
           await startBufferPlayback(decoded);
         } catch {
           setMicError("녹음 소리를 변환하지 못했습니다. 위 대화 샘플로 체험해 주세요.");
@@ -322,22 +340,52 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
       }, 3200);
     } catch {
       setIsRecording(false);
-      setMicError("마이크 권한이 거부되었거나 장치가 없습니다. 위 [식당 대화 바로 듣기]로 바로 체험할 수 있습니다.");
+      setMicError("마이크 권한이 거부되었거나 장치가 없습니다. 위 [부모님 귀 소리로 10초 듣기]로 바로 체험하세요.");
     }
   }
 
-  function toggleJourney(idx: 0 | 1 | 2) {
-    const next: [boolean, boolean, boolean] = [...journeyChecks];
-    next[idx] = !next[idx];
-    setJourneyChecks(next);
-    try {
-      localStorage.setItem(JOURNEY_KEY, JSON.stringify(next));
-    } catch {}
+  function pickQuizAnswer(blankId: string, choice: string) {
+    const next = { ...picks, [blankId]: choice };
+    setPicks(next);
+    const quiz = SCENARIO_QUIZZES[scenarioId];
+    if (quiz.blanks.every((b) => next[b.id])) {
+      setRevealed(true);
+    }
+  }
+
+  function toggleWatch(brand: { slug: string; name: string; overallRate: number }) {
+    setWatchlist((prev) => {
+      const exists = prev.some((w) => w.slug === brand.slug);
+      const next = exists
+        ? prev.filter((w) => w.slug !== brand.slug)
+        : [...prev, { slug: brand.slug, name: brand.name, savedWeek: bundle.week, savedRate: brand.overallRate }];
+      try {
+        localStorage.setItem(WATCH_KEY, JSON.stringify(next));
+      } catch {}
+      setToast(
+        exists
+          ? `${brand.name}을 관심 목록에서 뺐습니다.`
+          : `${brand.name}을 관심 목록에 담았습니다. 다음 주 방문 시 언급률 변화를 비교합니다.`,
+      );
+      return next;
+    });
+  }
+
+  function setMilestoneRating(id: string, rating: AdaptationRating) {
+    setAdaptLog((prev) => {
+      const next = { ...prev, [id]: rating };
+      try {
+        localStorage.setItem(ADAPT_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
   }
 
   const activeModeMeta = HEARING_MODES.find((m) => m.id === mode)!;
   const activeLossMeta = LOSS_LEVELS.find((l) => l.id === loss)!;
   const activeScenario = AUDIO_SCENARIOS.find((s) => s.id === scenarioId)!;
+  const activeQuiz = SCENARIO_QUIZZES[scenarioId];
+  const quizGrade = useMemo(() => gradeDictationQuiz(scenarioId, picks), [scenarioId, picks]);
   const activeGroup =
     bundle.audit.questions.find((q) => q.slug === activeQSlug) ??
     bundle.audit.questions[0] ??
@@ -354,18 +402,29 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
     [registeredDisability, lowIncome, receivedWithin5Years, under19BothEars],
   );
 
+  const watchComparisons = useMemo(() => {
+    return watchlist.map((w) => {
+      const current = bundle.brands.find((b) => b.slug === w.slug);
+      const deltaPct = current ? (current.overallRate - w.savedRate) * 100 : null;
+      return { ...w, currentRate: current?.overallRate ?? null, deltaPct };
+    });
+  }, [watchlist, bundle.brands]);
+
+  const a4 = bundle.audit4w.totals;
+
   async function copyFamilyLink() {
     const shareUrl = `${window.location.origin}/?mode=${mode}&loss=${loss}&q=${encodeURIComponent(activeQSlug)}`;
     const text = buildFamilyShareNote(
       activeModeMeta.label,
       activeLossMeta.label,
-      bundle.audit.totals.missingHighFreq,
-      bundle.audit.totals.totalAnswers,
+      a4.missingHighFreq,
+      a4.totalAnswers,
       shareUrl,
+      revealed ? { correct: quizGrade.correct, total: quizGrade.total } : null,
     );
     try {
       await navigator.clipboard.writeText(text);
-      setToast("가족 체험 링크와 요약 문자를 복사했습니다.");
+      setToast("가족 10초 받아쓰기 테스트 링크와 요약 문자를 복사했습니다.");
     } catch {
       setToast(shareUrl);
     }
@@ -402,7 +461,7 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const env = await res.json();
-      const total = env?.audit?.totals?.totalAnswers ?? 0;
+      const total = env?.audit4w?.totals?.totalAnswers ?? env?.audit?.totals?.totalAnswers ?? 0;
       if (total === 0) {
         setSyncState("empty");
         setSyncMsg("응답은 성공했으나 현재 측정된 보청기 AI 답변이 비어 있습니다.");
@@ -410,7 +469,7 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
       }
       setSyncState("ok");
       setSyncMsg(
-        `최신 실측 확인 완료 · ${env.period} · AI 답변 ${total}편 (고주파 설명 ${env.audit.totals.mentionsHighFreq}편)`,
+        `최신 실측 확인 완료 · ${env.period} · 4주 누적 AI 답변 ${total}편 (고주파 설명 ${env.audit4w.totals.mentionsHighFreq}편)`,
       );
     } catch {
       setSyncState("error");
@@ -420,34 +479,6 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
       clearTimeout(abortTimer);
     }
   }
-
-  // Render highlighted transcript words
-  function renderTranscript(text: string, words: string[]) {
-    const parts: Array<{ t: string; hi: boolean }> = [{ t: text, hi: false }];
-    let current = parts;
-    for (const w of words) {
-      const next: Array<{ t: string; hi: boolean }> = [];
-      for (const seg of current) {
-        if (seg.hi) {
-          next.push(seg);
-          continue;
-        }
-        const split = seg.t.split(w);
-        split.forEach((s, idx) => {
-          if (s) next.push({ t: s, hi: false });
-          if (idx < split.length - 1) next.push({ t: w, hi: true });
-        });
-      }
-      current = next;
-    }
-    return current.map((p, i) => (p.hi ? <mark key={i}>{p.t}</mark> : <span key={i}>{p.t}</span>));
-  }
-
-  const t = bundle.audit.totals;
-  const prevPrimary = bundle.prevPrimaryAudit?.totals;
-  const currPrimary = bundle.audit.questions.find(
-    (q) => q.slug === PRIMARY_HEARING_QUESTION_SLUG,
-  )?.totals;
 
   return (
     <main className="hl-app">
@@ -460,10 +491,10 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
           </a>
           <nav className="hl-nav" aria-label="주요 메뉴">
             <a href="#listen" aria-current="page">
-              청각 체험
+              10초 체험
             </a>
-            <a href="#audit">질문별 실측</a>
-            <a href="#nhis">급여·상담</a>
+            <a href="#audit">4주 실측</a>
+            <a href="#nhis">급여·적응일지</a>
             <a href={`/hearing/category/${bundle.categoryKey}`}>브랜드 15종</a>
             <a href={source("c", bundle.categoryKey)} target="_blank" rel="noreferrer">
               GenRank 원문 ↗
@@ -480,32 +511,45 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
           </div>
         )}
 
-        {lastVisitWeek && (
+        {(lastVisitWeek || watchComparisons.length > 0) && (
           <div className="hl-banner" role="status">
             <span>
-              지난 방문({lastVisitWeek}) 이후 새 측정 주({bundle.week}) 답변이 반영되었습니다.
+              {lastVisitWeek && `지난 방문(${lastVisitWeek}) 이후 새 측정 주(${bundle.week}) 반영 · `}
+              {watchComparisons.length > 0 &&
+                `관심 브랜드 ${watchComparisons.length}종 추적 중: ${watchComparisons
+                  .slice(0, 3)
+                  .map((w) =>
+                    w.currentRate !== null
+                      ? `${w.name} ${(w.currentRate * 100).toFixed(1)}%${
+                          w.deltaPct && Math.abs(w.deltaPct) >= 0.05
+                            ? ` (${w.deltaPct > 0 ? "+" : ""}${w.deltaPct.toFixed(1)}%p)`
+                            : ""
+                        }`
+                      : w.name,
+                  )
+                  .join(" · ")}`}
             </span>
           </div>
         )}
 
-        {/* Above-the-fold: clean 1-line premise + 1-tap listening */}
+        {/* First Fold: 10-second dictation challenge */}
         <section className="hl-hero" id="listen">
           <div className="hl-eyebrow">
             보청기 · {bundle.period} · 출처: GenRank.com
           </div>
           <h1>부모님 귀에는 내 목소리가 이렇게 들립니다</h1>
           <p className="hl-lead">
-            AI가 추천한 보청기를 사기 전에, 노인성 고주파 난청 귀와 공산품 음성증폭기 소리를
-            지금 바로 들어 보세요.
+            먼저 부모님 귀 소리로 10초만 듣고 빈칸 3개를 골라 보세요. 왜 ‘음성증폭기’가 아니라
+            맞춤 피팅이 필요한지 귀로 바로 알게 됩니다.
           </p>
         </section>
 
-        <section className="hl-stage" aria-label="실시간 청력 시뮬레이터">
+        <section className="hl-stage" aria-label="10초 받아쓰기 및 실시간 청력 시뮬레이터">
           <div className="hl-cta-row">
             <button
               type="button"
               className={isPlaying ? "hl-btn-primary playing" : "hl-btn-primary"}
-              onClick={() => toggleSamplePlayback()}
+              onClick={() => toggleSamplePlayback(undefined, revealed ? undefined : "presbycusis")}
             >
               {isPlaying
                 ? hasCustomVoice
@@ -513,7 +557,7 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
                   : `${activeScenario.label} 멈추기`
                 : hasCustomVoice
                 ? "내 목소리 다시 듣기"
-                : `${activeScenario.label} 바로 듣기`}
+                : "① 부모님 귀 소리로 10초 듣기"}
             </button>
             <button
               type="button"
@@ -524,12 +568,91 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
             </button>
           </div>
           <p className="hl-privacy-note">
-            내 목소리는 기기 안에서만 필터링되며 서버로 전송되지 않습니다. 재생 중 아래 버튼을 눌러 차이를 바로 비교하세요.
+            내 목소리는 기기 안에서만 필터링되며 서버로 전송되지 않습니다.
           </p>
           {micError && (
             <p className="hl-mic-error" role="alert">
               {micError}
             </p>
+          )}
+
+          {/* 10-second dictation quiz (masks high-frequency words until guessed or revealed) */}
+          {!hasCustomVoice && (
+            <div className="hl-quiz-box">
+              <div className="hl-quiz-head">
+                <strong>② 들린 대로 빈칸 3개를 골라 보세요 ({activeScenario.label})</strong>
+                <button
+                  type="button"
+                  className="hl-watch-btn"
+                  onClick={() => setRevealed((v) => !v)}
+                >
+                  {revealed ? "다시 가리고 해 보기" : "정답 보고 4가지 소리 비교"}
+                </button>
+              </div>
+              <p className="hl-quiz-sentence">
+                {activeQuiz.parts.map((part, idx) => {
+                  const blank = activeQuiz.blanks[idx];
+                  if (!blank) return <span key={idx}>{part}</span>;
+                  const chosen = picks[blank.id];
+                  const cls = !revealed
+                    ? chosen
+                      ? "hl-blank-slot filled"
+                      : "hl-blank-slot"
+                    : chosen === blank.answer
+                    ? "hl-blank-slot correct"
+                    : "hl-blank-slot wrong";
+                  return (
+                    <span key={idx}>
+                      {part}
+                      <span className={cls}>
+                        {revealed ? blank.answer : chosen || `빈칸 ${idx + 1}`}
+                      </span>
+                    </span>
+                  );
+                })}
+              </p>
+
+              <div className="hl-quiz-grid">
+                {activeQuiz.blanks.map((blank, idx) => (
+                  <div className="hl-quiz-col" key={blank.id}>
+                    <span>
+                      빈칸 {idx + 1} (고주파 자음 ‘{blank.hint}’)
+                    </span>
+                    {blank.choices.map((ch) => {
+                      const selected = picks[blank.id] === ch;
+                      let cls = "hl-choice-btn";
+                      if (revealed && ch === blank.answer) cls += " is-right";
+                      else if (revealed && selected && ch !== blank.answer) cls += " is-wrong";
+                      return (
+                        <button
+                          key={ch}
+                          type="button"
+                          className={cls}
+                          aria-pressed={selected}
+                          onClick={() => pickQuizAnswer(blank.id, ch)}
+                        >
+                          {ch}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+
+              {revealed && (
+                <div className={quizGrade.correct === quizGrade.total ? "hl-quiz-result perfect" : "hl-quiz-result"}>
+                  <strong>
+                    {quizGrade.total}개 중 {quizGrade.correct}개 맞혔습니다.
+                  </strong>{" "}
+                  {quizGrade.missedWords.length > 0
+                    ? `놓친 ‘${quizGrade.missedWords.join(" · ")}’는 2~8kHz 고주파 자음이라 소리를 무작정 키워도 뭉개집니다. 아래에서 ‘정상 귀 · 음성증폭기 · 맞춤 피팅’을 눌러 직접 비교하세요.`
+                    : "잘 들으셨습니다! 이번엔 ‘음성증폭기’와 ‘맞춤 피팅’을 전환해 식당 소음 차이를 비교해 보세요."}{" "}
+                  <button type="button" className="hl-watch-btn" onClick={copyFamilyLink}>
+                    내 결과({quizGrade.correct}/{quizGrade.total}) 가족에게 보내기
+                  </button>
+                </div>
+              )}
+            </div>
           )}
 
           {/* 4 live listening modes */}
@@ -538,34 +661,26 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
               <button
                 key={m.id}
                 type="button"
-                className={
-                  mode === m.id ? `hl-mode-btn active tone-${m.tone}` : "hl-mode-btn"
-                }
+                className={mode === m.id ? `hl-mode-btn active tone-${m.tone}` : "hl-mode-btn"}
                 aria-pressed={mode === m.id}
                 onClick={() => setMode(m.id)}
               >
                 <strong>{m.shortLabel}</strong>
-                <span>{m.id === "presbycusis" ? "고주파 자음 손실" : m.id === "amplifier" ? "소음 동시 증폭" : m.id === "fitted" ? "자음 선택 보완" : "기준 청력"}</span>
+                <span>
+                  {m.id === "presbycusis"
+                    ? "고주파 자음 손실"
+                    : m.id === "amplifier"
+                    ? "소음 동시 증폭"
+                    : m.id === "fitted"
+                    ? "자음 선택 보완"
+                    : "기준 청력"}
+                </span>
               </button>
             ))}
           </div>
 
           <p className="hl-mode-desc">
             <b>{activeModeMeta.label}:</b> {activeModeMeta.summary}
-          </p>
-
-          <p
-            className={
-              mode === "presbycusis" || mode === "amplifier"
-                ? "hl-transcript muffled"
-                : mode === "fitted"
-                ? "hl-transcript clear"
-                : "hl-transcript"
-            }
-          >
-            {hasCustomVoice
-              ? "내 목소리로 실시간 비교 중입니다. 'ㅅ·ㅊ·ㅌ' 자음이 많은 말을 반복해 들어 보세요."
-              : renderTranscript(activeScenario.transcript, activeScenario.highFreqWords)}
           </p>
 
           <div className="hl-controls-row">
@@ -577,10 +692,12 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
                   className="hl-pill"
                   aria-pressed={!hasCustomVoice && scenarioId === sc.id}
                   onClick={() => {
-                    if (isPlaying) void toggleSamplePlayback(sc.id);
+                    if (isPlaying) void toggleSamplePlayback(sc.id, "presbycusis");
                     else {
                       setHasCustomVoice(false);
                       setScenarioId(sc.id);
+                      setPicks({});
+                      setRevealed(false);
                     }
                   }}
                 >
@@ -614,44 +731,96 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
           <AudiogramCanvas mode={mode} loss={loss} />
         </section>
 
-        {/* Section 2: Live GenRank AI Answer-Text Audit */}
+        {/* Section 2: 4-Week Longitudinal Audit & 131만 원 Benefit Loss Risk */}
         <section className="hl-section" id="audit">
-          <h2>이번 주 AI 보청기 답변 원문 실측</h2>
+          <h2>
+            {bundle.weeksAnalyzed.length}주 누적 AI 보청기 답변 {a4.totalAnswers}편 원문 실측
+          </h2>
           <p className="hl-section-sub">
-            GenRank.com API v2(`/questions/results`)가 수집한 실제 AI 답변 {t.totalAnswers}편의
-            원문을 서버에서 직접 검사한 결과입니다. ({bundle.period})
+            GenRank.com API v2(`/questions/results`)가 {bundle.weeksAnalyzed.join(", ")}에 수집한
+            실제 AI 답변 {a4.totalAnswers}편 전수를 서버에서 직접 검사했습니다. ({bundle.period})
           </p>
 
           <div className="hl-finding-lead">
             <strong>
-              분석한 AI 답변 {t.totalAnswers}편 중 고주파 자음 손실을 설명한 답은{" "}
-              {t.mentionsHighFreq}편(누락 {t.missingHighFreq}편)뿐입니다.
+              {bundle.weeksAnalyzed.length}주간 수집된 AI 보청기 답변 {a4.totalAnswers}편 중,
+              급여 안내 없이 공산품 음성증폭기·해외 OTC를 섞은 답이{" "}
+              {a4.benefitLossRiskAnswers}편(최대 131만 원 지원 누락 위험)입니다.
             </strong>
             <div className="hl-finding-stats">
               <span>
-                건강보험 급여 금액(117.9만~131만 원) 명시 <b>{t.mentionsNhisAmount}</b> / {t.totalAnswers}편
+                고주파 자음 손실 누락 <b>{a4.missingHighFreq}</b> / {a4.totalAnswers}편 (
+                {a4.totalAnswers > 0 ? Math.round((a4.missingHighFreq / a4.totalAnswers) * 100) : 0}%)
               </span>
               <span>
-                공산품 음성증폭기 혼입 <b>{t.mixesPsapAmplifier}</b>편
+                급여 금액(117.9만~131만 원) 누락 <b>{a4.missingNhisAmount}</b> / {a4.totalAnswers}편
               </span>
               <span>
-                해외 비처방 OTC 혼입 <b>{t.mixesForeignOtc}</b>편
-              </span>
-              <span>
-                피팅·재조정 언급 <b>{t.mentionsFitting}</b> / {t.totalAnswers}편
+                음성증폭기 혼입 <b>{a4.mixesPsapAmplifier}</b>편 · 해외 OTC <b>{a4.mixesForeignOtc}</b>편
               </span>
             </div>
-            {prevPrimary && currPrimary && bundle.prevWeek && (
-              <div className="hl-delta">
-                지난주({bundle.prevWeek}) 대비 대표 질문 고주파 설명:{" "}
-                {prevPrimary.mentionsHighFreq}/{prevPrimary.totalAnswers}편 →{" "}
-                {currPrimary.mentionsHighFreq}/{currPrimary.totalAnswers}편 · 급여 금액 명시:{" "}
-                {prevPrimary.mentionsNhisAmount}/{prevPrimary.totalAnswers}편 →{" "}
-                {currPrimary.mentionsNhisAmount}/{currPrimary.totalAnswers}편
-              </div>
-            )}
           </div>
 
+          <h3 className="hl-sub-table-title">AI 서비스별 4주 누락률 & 급여 손실 위험</h3>
+          <div className="hl-table-wrap">
+            <table className="hl-table">
+              <thead>
+                <tr>
+                  <th>AI 서비스</th>
+                  <th>4주 답변 수</th>
+                  <th>고주파 누락률</th>
+                  <th>급여 금액 누락률</th>
+                  <th>증폭기·OTC 혼입</th>
+                </tr>
+              </thead>
+              <tbody>
+                {bundle.modelRiskRows.map((m) => (
+                  <tr key={m.modelId}>
+                    <th>{m.modelName}</th>
+                    <td>{m.totalAnswers}편</td>
+                    <td>{m.highFreqMissingPct}%</td>
+                    <td>{m.nhisMissingPct}%</td>
+                    <td>
+                      {m.psapOrOtcCount}편
+                      {m.benefitLossRiskAnswers > 0 && " · 131만 원 누락 위험"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {bundle.weeklyTrend.length > 1 && (
+            <>
+              <h3 className="hl-sub-table-title">주차별 변화 추이</h3>
+              <div className="hl-table-wrap">
+                <table className="hl-table">
+                  <thead>
+                    <tr>
+                      <th>측정 주</th>
+                      <th>답변 수</th>
+                      <th>고주파 설명</th>
+                      <th>급여 금액 명시</th>
+                      <th>음성증폭기 혼입</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {bundle.weeklyTrend.map((w) => (
+                      <tr key={w.weekStart}>
+                        <th>{w.weekStart}</th>
+                        <td>{w.totalAnswers}편</td>
+                        <td>{w.mentionsHighFreq}편</td>
+                        <td>{w.mentionsNhisAmount}편</td>
+                        <td>{w.mixesPsapAmplifier}편</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+
+          <h3 className="hl-sub-table-title">최신 주({bundle.week}) 질문별 원문 확인</h3>
           <div className="hl-q-tabs" role="group" aria-label="질문별 실측 보기">
             {bundle.audit.questions.map((q) => (
               <button
@@ -670,12 +839,16 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
             <>
               <div className="hl-q-links">
                 <a href={`/hearing/${encodeURIComponent(activeGroup.slug)}`}>
-                  이 질문 전용 분석 페이지 열기 →
+                  이 질문 전용 분석 페이지 →
                 </a>
                 <a href={source("q", activeGroup.slug)} target="_blank" rel="noreferrer">
                   GenRank 질문 원문 ↗
                 </a>
-                <a href={`/sheets/hearing/${encodeURIComponent(activeGroup.slug)}`} target="_blank" rel="noreferrer">
+                <a
+                  href={`/sheets/hearing/${encodeURIComponent(activeGroup.slug)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   이 질문 1쪽 상담 PDF ↗
                 </a>
               </div>
@@ -698,18 +871,22 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
                         {ans.flags.mixesForeignOtc && (
                           <span className="hl-tag warn">해외 OTC 혼입</span>
                         )}
-                        {ans.flags.mentionsFitting && (
-                          <span className="hl-tag ok">피팅 강조</span>
-                        )}
+                        {ans.flags.mentionsFitting && <span className="hl-tag ok">피팅 강조</span>}
                       </div>
                     </div>
                     <p className="hl-excerpt">{ans.excerpt}</p>
                     <div className="hl-answer-meta">
                       <span>{ans.weekStart} 측정</span>
-                      {ans.entities.slice(0, 4).map((e) => (
-                        <a key={e.id} href={`/aid/${encodeURIComponent(e.slug)}`}>
-                          {e.name}
-                        </a>
+                      <a href={source("q", ans.questionSlug)} target="_blank" rel="noreferrer">
+                        GenRank 질문 원문 ↗
+                      </a>
+                      {ans.entities.slice(0, 3).map((e) => (
+                        <span key={e.id}>
+                          <a href={`/aid/${encodeURIComponent(e.slug)}`}>{e.name}</a>{" "}
+                          <a href={source("e", e.slug)} target="_blank" rel="noreferrer">
+                            (원문↗)
+                          </a>
+                        </span>
                       ))}
                       {ans.citations.slice(0, 2).map((c) => (
                         <a key={c.url} href={c.url} target="_blank" rel="noreferrer">
@@ -724,11 +901,12 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
           )}
         </section>
 
-        {/* Section 3: NHIS Calculator & Action Loop */}
+        {/* Section 3: NHIS Calculator, Actions & 30-day Adaptation Log */}
         <section className="hl-section" id="nhis">
-          <h2>바로 할 일: 건강보험 급여 확인 & 상담 준비</h2>
+          <h2>바로 할 일: 건강보험 급여 확인 & 30일 적응 일지</h2>
           <p className="hl-section-sub">
-            2026 국민건강보험 장애인 보조기기(보청기) 급여 기준을 체크하고, 이비인후과 상담 카드 PDF와 3단계 일정을 바로 받아 가세요.
+            2026 국민건강보험 장애인 보조기기(보청기) 급여 기준을 체크하고, 1쪽 상담 카드 PDF와
+            3단계 일정(.ics), 30일 적응 일지를 기기에 저장해 매주 다시 확인하세요.
           </p>
 
           <div className="hl-nhis-box">
@@ -782,7 +960,7 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
 
           <div className="hl-action-row">
             <button type="button" className="hl-btn-primary" onClick={copyFamilyLink}>
-              가족에게 체험 링크 복사
+              가족에게 10초 테스트 보내기
             </button>
             <a
               className="hl-btn-secondary"
@@ -803,31 +981,41 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
           )}
 
           <div className="hl-journey">
-            <h3>우리 부모님 보청기 점검 체크 (기기 자동 저장)</h3>
-            <div className="hl-checks">
-              {[
-                "① 이비인후과 청력검사 · 처방전 확인",
-                "② 2~3개 브랜드 비교 피팅 및 30일 조건 확인",
-                "③ 4주 뒤 식당·전화 환경 재조정 점검",
-              ].map((label, idx) => (
-                <label key={label}>
-                  <input
-                    type="checkbox"
-                    checked={journeyChecks[idx]}
-                    onChange={() => toggleJourney(idx as 0 | 1 | 2)}
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
+            <h3>30일 보청기 적응 일지 (재방문 자동 저장)</h3>
+            {ADAPTATION_MILESTONES.map((ms) => (
+              <div className="hl-adapt-row" key={ms.id}>
+                <div>
+                  <strong>{ms.label}</strong> · <span style={{ color: "#57534e" }}>{ms.prompt}</span>
+                </div>
+                <div className="hl-adapt-btns" role="group" aria-label={ms.label}>
+                  {(
+                    [
+                      ["clear", "잘 들림"],
+                      ["okay", "보통"],
+                      ["refit", "재조정 필요"],
+                    ] as Array<[AdaptationRating, string]>
+                  ).map(([val, lbl]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      aria-pressed={adaptLog[ms.id] === val}
+                      onClick={() => setMilestoneRating(ms.id, val)}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         </section>
 
-        {/* Section 4: Top 15 Brands */}
+        {/* Section 4: Top 15 Brands with Watchlist */}
         <section className="hl-section" id="brands">
           <h2>AI가 가장 많이 부른 보청기 브랜드 {bundle.brands.length}종</h2>
           <p className="hl-section-sub">
-            각 브랜드를 누르면 실제 AI 답변 원문 인용과 함께 거론된 경쟁 브랜드, 출처 도메인을 볼 수 있습니다. ({bundle.period})
+            [관심 담기]를 누르면 다음 일요일 측정 주에 재방문할 때 언급률 변화를 상단에서 바로
+            비교합니다. ({bundle.period})
           </p>
           <div className="hl-table-wrap">
             <table className="hl-table">
@@ -836,32 +1024,43 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
                   <th>브랜드 / 제품</th>
                   <th>4주 언급률</th>
                   <th>측정 주</th>
-                  <th>원문 연결</th>
+                  <th>원문 · 관심 추적</th>
                 </tr>
               </thead>
               <tbody>
-                {bundle.brands.map((b) => (
-                  <tr key={b.id}>
-                    <th>
-                      <a href={`/aid/${encodeURIComponent(b.slug)}`}>{b.name}</a>
-                    </th>
-                    <td>
-                      {(b.overallRate * 100).toFixed(1)}% ({b.totalMentions}/{b.totalTrials})
-                    </td>
-                    <td>{bundle.week}</td>
-                    <td>
-                      <a href={`/aid/${encodeURIComponent(b.slug)}`}>답변 원문 →</a>
-                      <a
-                        className="hl-ext-link"
-                        href={source("e", b.slug)}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        GenRank ↗
-                      </a>
-                    </td>
-                  </tr>
-                ))}
+                {bundle.brands.map((b) => {
+                  const watched = watchlist.some((w) => w.slug === b.slug);
+                  return (
+                    <tr key={b.id}>
+                      <th>
+                        <a href={`/aid/${encodeURIComponent(b.slug)}`}>{b.name}</a>
+                      </th>
+                      <td>
+                        {(b.overallRate * 100).toFixed(1)}% ({b.totalMentions}/{b.totalTrials})
+                      </td>
+                      <td>{bundle.week}</td>
+                      <td>
+                        <a href={`/aid/${encodeURIComponent(b.slug)}`}>답변 원문 →</a>
+                        <a
+                          className="hl-ext-link"
+                          href={source("e", b.slug)}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          GenRank ↗
+                        </a>
+                        <button
+                          type="button"
+                          className="hl-watch-btn"
+                          aria-pressed={watched}
+                          onClick={() => toggleWatch(b)}
+                        >
+                          {watched ? "저장됨" : "관심 담기"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -870,7 +1069,8 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
         {/* Explicit Sync & Error Recovery Bar */}
         <div className="hl-sync-bar">
           <span role={syncState === "error" || syncState === "empty" ? "alert" : "status"}>
-            {syncMsg || `실측 API 기준 · ${bundle.period} · 답변 ${t.totalAnswers}편 · 출처: GenRank.com`}
+            {syncMsg ||
+              `실측 API 기준 · ${bundle.period} · 4주 답변 ${a4.totalAnswers}편 · 출처: GenRank.com`}
           </span>
           <div className="hl-sync-actions">
             <button
@@ -899,8 +1099,9 @@ export function HearingLab({ bundle, initialQuestionSlug }: Props) {
             · <a href={`/hearing/category/${bundle.categoryKey}`}>전체 브랜드 요약</a>
           </p>
           <p>
-            본 서비스의 청력 시뮬레이션은 노인성 고주파 난청 이해를 돕기 위한 교육·상담용 근사 필터이며,
-            의학적 진단이나 처방을 대신하지 않습니다. 건강보험 급여 기준은 국민건강보험공단(1577-1000) 최신 안내를 확인하세요.
+            본 서비스의 청력 시뮬레이션은 노인성 고주파 난청 이해를 돕기 위한 교육·상담용 근사
+            필터이며, 의학적 진단이나 처방을 대신하지 않습니다. 건강보험 급여 기준은
+            국민건강보험공단(1577-1000) 최신 안내를 확인하세요.
           </p>
         </footer>
       </div>

@@ -75,7 +75,6 @@ export async function buildHearingPdf(
   const M = 42;
   const CW = W - M * 2;
 
-  // Background + top accent bar
   page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: PAPER });
   page.drawRectangle({ x: 0, y: H - 10, width: W, height: 10, color: TEAL });
 
@@ -117,18 +116,18 @@ export async function buildHearingPdf(
   page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1, color: LINE });
   y -= 22;
 
-  // Live audit box
-  const t = bundle.audit.totals;
+  // 4-week longitudinal live audit box
+  const a4 = bundle.audit4w.totals;
   page.drawRectangle({
     x: M,
-    y: y - 78,
+    y: y - 92,
     width: CW,
-    height: 88,
+    height: 102,
     color: rgb(1, 0.99, 0.98),
     borderColor: ALERT,
     borderWidth: 1,
   });
-  page.drawText("이번 주 GenRank AI 보청기 답변 원문 실측 결과", {
+  page.drawText(`GenRank AI 보청기 답변 ${bundle.weeksAnalyzed.length}주 누적 원문 실측 (${a4.totalAnswers}편)`, {
     x: M + 14,
     y: y - 14,
     size: 11,
@@ -136,13 +135,13 @@ export async function buildHearingPdf(
     color: ALERT,
   });
   const auditSummary =
-    `분석한 AI 답변 총 ${t.totalAnswers}편 중 고주파 자음 손실을 설명한 답은 ${t.mentionsHighFreq}편(누락 ${t.missingHighFreq}편), ` +
-    `건강보험 급여 금액(117.9만~131만 원)을 명시한 답은 ${t.mentionsNhisAmount}편(누락 ${t.missingNhisAmount}편), ` +
-    `공산품 음성증폭기 혼입 ${t.mixesPsapAmplifier}편, 해외 비처방 OTC 혼입 ${t.mixesForeignOtc}편입니다.`;
-  drawLines(page, auditSummary, M + 14, y - 34, regular, 9.5, CW - 28, INK, 1.48);
-  y -= 104;
+    `분석한 AI 답변 ${a4.totalAnswers}편 중 고주파 자음 손실 설명은 ${a4.mentionsHighFreq}편(누락 ${a4.missingHighFreq}편), ` +
+    `건강보험 급여 금액(117.9만~131만 원) 명시는 ${a4.mentionsNhisAmount}편(누락 ${a4.missingNhisAmount}편), ` +
+    `공산품 음성증폭기 혼입 ${a4.mixesPsapAmplifier}편, 해외 OTC 혼입 ${a4.mixesForeignOtc}편입니다. ` +
+    `급여 안내 없이 공산품/해외 OTC를 섞은 답변은 ${a4.benefitLossRiskAnswers}편으로 최대 131만 원 지원 누락 위험이 있습니다.`;
+  drawLines(page, auditSummary, M + 14, y - 34, regular, 9.2, CW - 28, INK, 1.46);
+  y -= 118;
 
-  // Hearing aid vs amplifier warning
   page.drawText("1. 보청기 vs 공산품 음성증폭기 구별", {
     x: M,
     y,
@@ -153,18 +152,17 @@ export async function buildHearingPdf(
   y -= 18;
   y = drawLines(
     page,
-    "식약처 허가 의료기기(보청기)는 주파수별 손실(2~8kHz)에 맞춰 조절(피팅)하지만, 온라인 쇼핑의 일반 음성증폭기는 저주파 식당 소음까지 무차별로 키워 청력 피로와 울림을 유발할 수 있습니다.",
+    "식약처 허가 의료기기(보청기)는 주파수별 손실(2~8kHz)에 맞춰 조절(피팅)하지만, 온라인 쇼핑의 일반 음성증폭기는 저주파 식당 소음까지 무차별로 키워 청력 피로와 울림을 유발하며 건강보험 급여 대상이 아닙니다.",
     M,
     y,
     regular,
-    9.5,
+    9.4,
     CW,
     MUTED,
-    1.45,
+    1.44,
   );
   y -= 14;
 
-  // NHIS steps
   page.drawText("2. 2026 국민건강보험 보청기 급여 3단계 확인", {
     x: M,
     y,
@@ -180,12 +178,11 @@ export async function buildHearingPdf(
     "• ③ 검수확인서·세금계산서로 공단 급여 청구(후기 적합관리비 4년 분할 20만 원 포함).",
   ];
   for (const s of nhisSteps) {
-    y = drawLines(page, s, M, y, regular, 9.5, CW, INK, 1.42);
+    y = drawLines(page, s, M, y, regular, 9.4, CW, INK, 1.4);
     y -= 2;
   }
   y -= 12;
 
-  // 5 questions for audiologist
   page.drawText("3. 상담실에 들고 갈 필수 질문 5가지 (체크표)", {
     x: M,
     y,
@@ -202,12 +199,11 @@ export async function buildHearingPdf(
     "[ ] 부모님 손가락·시력으로 충전, 배터리 교체, 볼륨 조작이 쉬운 모델인가요?",
   ];
   for (const line of checks) {
-    y = drawLines(page, line, M, y, regular, 9.5, CW, INK, 1.45);
+    y = drawLines(page, line, M, y, regular, 9.4, CW, INK, 1.42);
     y -= 4;
   }
   y -= 10;
 
-  // Top recommended brands
   page.drawText("4. 이번 주 AI 언급 상위 보청기 브랜드 (GenRank.com)", {
     x: M,
     y,
@@ -238,8 +234,7 @@ export async function buildHearingPdf(
   });
   y -= Math.ceil(topBrands.length / 2) * 22 + 18;
 
-  // Memo lines
-  page.drawText("현장 메모 (청력 수치 · 담당 청능사 · 재방문일)", {
+  page.drawText("현장 메모 (청력 수치 · 담당 청능사 · 4주 재조정 방문일)", {
     x: M,
     y,
     size: 10.5,
@@ -252,7 +247,6 @@ export async function buildHearingPdf(
     y -= 24;
   }
 
-  // Footer disclaimer
   page.drawLine({ start: { x: M, y: 52 }, end: { x: W - M, y: 52 }, thickness: 0.8, color: LINE });
   drawLines(
     page,
