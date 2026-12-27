@@ -1,62 +1,140 @@
-# 이렇게 들려요 · 부모님 귀로 먼저 들어 보는 AI 추천 보청기
+# 책상 불빛 · 지금 이 책상, AI가 권한 스탠드 켜면 눈이 편할까?
 
-AI가 추천한 보청기나 음성증폭기를 결제하기 전에, **‘부모님 귀 10초 받아쓰기’**로 노인성 고주파 난청 귀·공산품 음성증폭기·맞춤 피팅 보청기 소리를 내 귀로 직접 비교하고, **GenRank.com API v2 4주 누적 실제 AI 답변 104편 원문**에서 빠진 핵심 사실(고주파 자음 손실·국민건강보험 급여 최대 131만 원·음성증폭기/해외 OTC 혼입)을 확인하는 서비스입니다.
+밤 10시 공부나 작업을 시작하려는 사람이, AI가 권한 스탠드를 지금 내 방 밝기에서 켜면 눈이 편할지 **카메라로 바로 재 보고**, **3:1 눈부심 대비(KS A 3011)**와 **조치 방법**, **재측정 일정(.ics)**, **1장 점검표(PDF)**까지 이어서 확인하는 웹 도구입니다.
 
-**실행 방법**　Node.js 22에서 `npm ci` 후 `.env.local`에 `GENRANK_API_KEY`를 설정하고 `npm run dev` → `http://localhost:3000`을 엽니다. 프로덕션 클라이언트([lib/genrank-client.ts](lib/genrank-client.ts))는 예시 데이터 폴백 없이 실측 API만 호출합니다. `npm run typecheck`, `npm test`, `npm run build`로 검증합니다.
+- 배포 주소: https://genrank-ai-split-radar.vercel.app
+- 시연 영상: https://genrank-ai-split-radar.vercel.app/demo-light.mp4 (43초, 한국어 음성, 0.73 MB)
+- 기준 데이터: GenRank.com API v2 `products-home-lighting` (측정 주 `2026-12-27`, `2026-12-06 ~ 2026-12-27 · 4주 누적`, 562개 브랜드, 질문 8개, AI 응답 48건)
 
-**GenRank.com API v2 경로**　`GET /api/v2/runs` · `GET /api/v2/categories/products-health-hearing/questions` · `GET /api/v2/categories/products-health-hearing/matrix` · `GET /api/v2/questions/results` · `GET /api/v2/questions/{slug}/results` (직전 3주 포함 4주 누적 104편) · `GET /api/v2/entities/{id}/overview`. 서버에서 6시간 캐시(`unstable_cache`, ETag `304` 재검증)하며 API 키는 서버 환경 변수에서만 읽습니다.
+---
 
-[라이브 서비스 열기](https://genrank-ai-split-radar.vercel.app/) · [시연 영상 (소리 포함 MP4)](https://genrank-ai-split-radar.vercel.app/demo-hearing.mp4) · [보청기 카테고리 원문](https://www.genrank.com/ko-kr/c/products-health-hearing) · [대표 질문 원문](https://www.genrank.com/ko-kr/q/health-hearing-best-general-2)
+## 실제 데이터에서 찾은 것 (`2026-12-27` 측정 주 · 48건)
 
-## 4주 누적 실측 발견 (`2026-11-29 ~ 2026-12-20` · 실제 AI 답변 104편)
+GenRank.com `products-home-lighting` 질문 8개의 실제 AI 응답 48건을 전수 점검했습니다.
 
-- **급여 안내 없이 공산품 음성증폭기·해외 OTC를 섞은 답변: `30 / 104편` (`28.8%`)** → 그대로 구매 시 **국민건강보험 급여 최대 131만 원 지원 누락 위험**. (`Naver AI Tab` **`15/16편`**, `Claude Haiku 5.5` **`12/16편`**, `Naver AI Briefing` `2/16편`, `Google AI Overviews` `1/16편`).
-- **고주파 자음(`ㅅ·ㅊ·ㅌ`) 손실 설명 누락: `96 / 104편` (`92.3%`, 단 `8편`만 설명)** — `GPT-6 Luna`(`16/16`), `Claude Haiku 5.5`(`16/16`), `Naver AI Tab`(`16/16`), `Microsoft Copilot`(`4/4`), `Google AI Mode`(`4/4`) 모두 `100%` 누락. `2026-11-29` 주간에는 `32편 중 0편`.
-- **건강보험 급여 금액(117.9만~131만 원) 명시 누락: `83 / 104편` (`79.8%`, 단 `21편`만 명시)** — `Claude Haiku 5.5`·`Naver AI Tab` 각 `16/16편(100%)` 누락.
-- **주차별 추이**: `2026-11-29`(32편 · 고주파 `0` · 급여 `7` · 증폭기 `6`) → `12-06`(24편 · `2` · `5` · `8`) → `12-13`(24편 · `4` · `4` · `6`) → `12-20`(24편 · `2` · `5` · `7`).
+| 질문 | 응답 | KS A 3011 언급 | 3:1 눈부심 경고 | 구체적 `lux` 수치 | 구체적 `K` 수치 |
+|---|---:|---:|---:|---:|---:|
+| 눈 안 아픈 공부용 스탠드 추천해 줘 (`home-lighting-best-desk-lamp`) | 6 | **0 / 6** | **0 / 6** | **2 / 6** | **2 / 6** |
+| LED 거실등 추천해 줘 (`home-lighting-best-ceiling-light`) | 6 | 0 / 6 | 0 / 6 | 0 / 6 | 4 / 6 |
+| 식탁 펜던트 조명 추천해 줘 (`home-lighting-best-dining-light`) | 6 | 0 / 6 | 0 / 6 | 0 / 6 | 3 / 6 |
+| 침실 무드등 괜찮은 거 추천해 줘 (`home-lighting-best-mood-light`) | 6 | 0 / 6 | 0 / 6 | 0 / 6 | 4 / 6 |
+| 가성비 좋은 조명은? (`budget-friendly-home-lighting-options-ko`) | 6 | 0 / 6 | 0 / 6 | 0 / 6 | 1 / 6 |
+| 가성비 좋은 T5 LED 간접조명 뭐 있어? (`home-lighting-transactional-indirect-lighting`) | 6 | 0 / 6 | 0 / 6 | 0 / 6 | 3 / 6 |
+| 거실 장스탠드 예쁜 브랜드 추천해 줘 (`home-lighting-best-floor-lamp`) | 6 | 0 / 6 | 0 / 6 | 0 / 6 | 0 / 6 |
+| 스마트홈에 가장 좋은 스마트 조명은? (`smart-lighting-products-smart-home-ko`) | 6 | 0 / 6 | 0 / 6 | 0 / 6 | 1 / 6 |
+| **합계** | **48** | **0 / 48** | **0 / 48** | **2 / 48** | **18 / 48** |
 
-<img src="docs/hearing-home.jpg" alt="이렇게 들려요 데스크톱 첫 화면 — 10초 부모님 귀 받아쓰기 퀴즈와 4가지 청취 모드" width="76%"> <img src="docs/hearing-mobile.jpg" alt="390px 모바일 화면 — keep-all 줄바꿈, 가로 넘침 0px, 버튼 높이 48px" width="20%">
+`home-lighting-best-desk-lamp` AI별 점검:
+- **ChatGPT (`openai/gpt-6-luna`)**: `500룩스` 언급, KS·3:1 대비·색온도 수치 없음
+- **Naver AI 브리핑 (`serpapi/naver-ai-overview`)**: `500럭스`, `4000K` 언급, KS·3:1 대비 없음
+- **Gemini (`google/gemini-3.5-flash-lite`)**: `5000K` 언급, KS·3:1 대비·lux 수치 없음
+- **Claude (`anthropic/claude-haiku-5.5`)**, **Google AI Overviews (`serpapi/google-ai-overview`)**, **Naver AI 탭 (`serpapi/naver-ai-mode`)**: KS·3:1 대비·lux 수치·색온도(K) 모두 없음
 
-## 핵심 기능과 재방문 흐름
+같은 스탠드라도 불 끈 방(35 lx)에서 **벤큐 WiT**를 40 cm 높이로 켜면 책상은 약 `985 lx`로 밝지만 책상:방 대비가 **`28.1:1`**(KS 3:1 한도 초과)이 됩니다. 반대로 방 배경등을 켜고 높이를 52 cm로 조절하면 눈부심 없이 편안한 범위에 들어옵니다.
 
-1. **10초 부모님 귀 받아쓰기 + 내 목소리 3초 비교**: 첫 화면에서 `[① 부모님 귀 소리로 10초 듣기]`를 누르고 고주파 자음(`ㅅ·ㅊ·ㅌ`) 빈칸 3개를 직접 골라 맞힌 뒤 **정상 귀 / 부모님 귀(55dB) / AI 추천 공산품 음성증폭기 / 맞춤 피팅 보청기**를 실시간 전환합니다([HearingLab.tsx](components/HearingLab.tsx), [AudiogramCanvas.tsx](components/AudiogramCanvas.tsx)). `[내 목소리 3초 말하기]`는 기기 안에서만 필터링되며 서버로 전송되지 않습니다.
-2. **4주 104편 원문 실측 & 모든 행 원문 링크**: AI 서비스별 누락률·급여 손실 위험표, 주차별 추이표, 질문별·브랜드별 실제 답변 발췌 옆에 **`GenRank 질문 원문 ↗`**, **브랜드 상세(`/aid/[slug]`) + `(원문↗)`**, **출처 도메인 링크**와 **측정 주**를 함께 표시합니다.
-3. **관심 브랜드 추적 & 30일 적응 일지 (재방문 루프)**: 브랜드 15종 `[관심 담기]`(`localStorage`)로 다음 일요일 측정 주 방문 시 **언급률 변동(`%p`)**을 상단 배너에서 자동 비교하고, **30일 보청기 적응 일지(1·2·4주차 체크)**, **국민건강보험 급여 계산기(최대 117.9만~131만 원 / 양측 262만 원)**, **1쪽 A4 상담 카드 PDF**(`/sheets/hearing/[slug]`), **3단계 일정(`.ics`)**으로 이어집니다.
+---
 
-<img src="docs/hearing-audit.jpg" alt="4주 주차별 추이 및 모든 행에 GenRank 원문 링크가 붙은 실측 답변 목록" width="54%"> <img src="docs/hearing-pdf.jpg" alt="4주 104편 실측과 131만 원 급여 손실 주의가 담긴 1쪽 A4 상담 카드 PDF" width="42%">
+## 화면 미리보기
 
-## 디자인 시스템 · 모바일 390px 실측
-
-- 전용 색상 토큰([app/hearing.css](app/hearing.css)): 임상 종이 바탕 `--hl-paper: #f9f6f0`, 카드 `--hl-card: #fffdf9`, 먹색 `--hl-ink: #1c1917`, 청록 `--hl-teal: #0f766e`, 테라코타 경고 `--hl-alert: #c2410c`. 그라데이션·이모지·박스 격자 없음.
-- 서체 및 반응형: `Pretendard` + `word-break: keep-all`, `@media (max-width: 768px)` 및 `@media (max-width: 480px)`.
-- **Playwright 390×844 실측**: `scrollWidth=390 / innerWidth=390`(**가로 넘침 `0px`**), 주요 터치 버튼 최소 높이 **`48px`** (`9개 버튼 실측`).
-
-## 검색 노출(SEO) · 페이지별 고유 메타데이터
-
-| 경로 | 고유 `<title>` · `canonical` | 동적 OG 이미지 (`1200×630` PNG) |
-|---|---|---|
-| `/` | `이렇게 들려요 · 부모님 귀로 먼저 들어 보는 AI 추천 보청기` | `/share/hearing/home` |
-| `/hearing/[slug]` (4개 질문) | `{질문} · AI 답변 원문 실측 \| 이렇게 들려요` | `/share/hearing/q/[slug]` |
-| `/aid/[slug]` (15개 브랜드) | `{브랜드} · 보청기 AI 추천 원문 및 피팅 체크 \| 이렇게 들려요` | `/share/hearing/aid/[slug]` |
-| `/hearing/category/products-health-hearing` | `보청기 상위 15종 · AI 추천 및 답변 누락 실측 \| 이렇게 들려요` | `/share/hearing/cat/products-health-hearing` |
-
-`/sitemap.xml`(**21개 URL**), `/robots.txt`(`/api/`, `/sheets/`만 제외, 전체 색인 허용).
-
-## 안정성 처리 위치
-
-| 상태 | 처리 파일 및 화면 동작 |
+| 데스크톱 첫 화면 (1440×900) | 휴대폰 첫 화면 (390×844) |
 |---|---|
-| **API 오류 (503 / 429)** | [app/page.tsx](app/page.tsx), [app/error.tsx](app/error.tsx), [HearingLab.tsx](components/HearingLab.tsx) — 가짜 데이터 대체 없이 `role="alert"` 오류 안내와 `다시 시도` 버튼 표시 |
-| **빈 결과 (답변 0편)** | [app/page.tsx](app/page.tsx), [app/hearing/[slug]/page.tsx](app/hearing/[slug]/page.tsx), [HearingLab.tsx](components/HearingLab.tsx) — `"아직 비어 있습니다"` 안내 및 `GenRank 원문 ↗` 링크 |
-| **느린 응답 (3초 지연 / stale)** | [app/loading.tsx](app/loading.tsx)(3초 타이머 안내 + `다시 불러오기`), [HearingLab.tsx](components/HearingLab.tsx) `실측 API 다시 확인`(3초 지연 경고 + `stale` 캐시 배너) |
+| ![데스크톱 첫 화면](docs/light-home.jpg) | ![휴대폰 첫 화면](docs/light-mobile.jpg) |
 
-자동 테스트(`tests/hearing.test.ts`, `tests/genrank-client.test.ts`, `tests/public-response.test.ts`): **3개 파일 17개 테스트 통과** (`npm test`), `tsc --noEmit` 오류 0건, `next build` 통과.
+| 어두운 방 눈부심 재현 (`28.1:1`) | 조명 상세 판정 (`/lamp/[slug]`) | 1장 점검표 PDF (`/sheets/lamp/[slug]`) |
+|---|---|---|
+| ![눈부심 재현](docs/light-glare.jpg) | ![상세 화면](docs/light-detail.jpg) | ![PDF 점검표](docs/light-pdf.jpg) |
 
-<img src="docs/hearing-aid-detail.jpg" alt="Phonak 브랜드별 SSR 상세 페이지" width="76%">
+---
 
-## 근거 출처
+## 휴대폰 화면과 디자인 (`app/phone.css`)
 
-- 추천·원문 데이터: **GenRank.com API v2** (`2026-11-29 ~ 2026-12-20 · 4주 누적`, 모든 행에 측정 주·원문 링크)
-- 급여 기준: 국민건강보험공단 장애인 보조기기(보청기) 급여 공개 안내(기준액 편측 131만 원, 5년 1회)
-- 청력 모델: ISO 7029 노인성 고주파 난청 근사 청력도(교육·상담용 참고 필터이며 의학적 진단을 대신하지 않습니다)
-- 서체·PDF: Pretendard, `pdf-lib`, `@pdf-lib/fontkit`
+첫 화면(`/` )은 비교 리포트나 HTML 표(`<table>`)를 두지 않고 **판정 → 스탠드 높이 그림(SVG) → 수치 3칸 → 카메라 측정·담아 두기** 순서로 바로 쓰는 단일 도구로 구성했습니다.
+
+- 색 토큰: 종이 바탕 `#f7f4ed`, 카드 `#fffdf8`, 본문 `#1a1816`, 보조 `#57534e`, 구분선 `#dfd7c8`, 경고 `#b45309`, 통과 `#0f766e`, 부족 `#b91c1c`
+- 장식 배제: CSS 그라데이션·유리 효과·이모지·좌측 색 띠 카드·HTML `<table>` 0개 (SVG 빛 원뿔도 단색 투명 레이어로 표현)
+- 타이포·터치: `Pretendard`, `word-break: keep-all`, `overflow-x: clip`, 모든 버튼 `min-height: 44px`, 모든 입력 `font-size: 16px`, 단일 열 기본 + `@media (min-width: 900px)` 2열 전환
+
+### 실측 7개 너비 검증 (`tests/phone.mjs`, Chromium)
+
+| 너비(px) | 높이(px) | 가로 넘침 | 최소 버튼 높이 | 최소 입력 글꼴 | `<table>` 수 | 전체 높이 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 320 | 844 | **0 px** | 44 px | 16 px | 0 | 3512 px |
+| 360 | 844 | **0 px** | 44 px | 16 px | 0 | 3420 px |
+| 390 | 844 | **0 px** | 44 px | 16 px | 0 | 3212 px |
+| 412 | 844 | **0 px** | 44 px | 16 px | 0 | 3077 px |
+| 768 | 900 | **0 px** | 44 px | 16 px | 0 | 2385 px |
+| 1024 | 900 | **0 px** | 44 px | 16 px | 0 | 1982 px |
+| 1440 | 900 | **0 px** | 44 px | 16 px | 0 | 1858 px |
+
+### `390×844` 첫 화면 요소 Y 좌표 (스크롤 없이 핵심 도구 수납)
+
+- 상단바 (`.dl-topbar`): `16 ~ 85 px` (높이 `69 px`)
+- 제목 (`.dl-title`): `101 ~ 165 px` (높이 `64 px`)
+- 판정 카드 (`.dl-verdict`): `228 ~ 412 px` (높이 `184 px`)
+- 스탠드 높이 SVG (`.dl-stage-wrap`): `426 ~ 606 px` (높이 `180 px`)
+- 핵심 수치 3칸 (`.dl-metrics-strip`): `618 ~ 681 px` (높이 `63 px`)
+- 주요 버튼 2개 (`.dl-actions-primary`): `695 ~ 791 px` (높이 `96 px`)
+
+---
+
+## GenRank.com API v2 사용 경로와 캐시
+
+API 키(`GENRANK_API_KEY`)는 서버 환경 변수에서만 읽고 브라우저 번들로 내보내지 않습니다. 예시·가짜 데이터 폴백은 없습니다.
+
+| 호출 경로 (`https://www.genrank.com/api/v2`) | 용도 | 캐시 |
+|---|---|---|
+| `GET /runs?language=ko&scope=national&weeks=4` | 측정 주차 확인 | 30분 / ETag `304` |
+| `GET /categories/products-home-lighting/rankings?language=ko&limit=20` | 조명 상위 브랜드·순위 | 6시간 / ETag `304` |
+| `GET /categories/products-home-lighting/questions?language=ko&limit=30` | 조명 질문 8개 목록 | 6시간 / ETag `304` |
+| `GET /categories/products-home-lighting/matrix?language=ko&limit=15` | 4주 AI별 언급 집계 | 6시간 / ETag `304` |
+| `GET /questions/results?slugs=...&language=ko` | 질문 8개 응답 48건 원문 점검 | 6시간 / ETag `304` |
+| `GET /questions/{slug}/results?language=ko` | 질문별 상세 원문 (`/question/[slug]`) | 6시간 / ETag `304` |
+| `GET /entities/{id}/overview?language=ko` | 조명별 상세 언급 기록 (`/lamp/[slug]`) | 6시간 / ETag `304` |
+
+---
+
+## 검색 노출 경로 (SSR 첫 HTML · 고유 메타·OG)
+
+| 경로 | SSR HTML 크기 | 고유 `og:image` | 원문 링크 |
+|---|---:|---|---|
+| `/` | 44,963 B | `/share/home` (`200 image/png`) | 조명 카테고리·공부용 스탠드 질문·선택 브랜드 |
+| `/lamp/[slug]` | 27,233 B | `/share/lamp/[slug]` (`200 image/png`) | `genrank.com/ko-kr/e/[slug]` |
+| `/question/[slug]` | 32,899 B | `/share/q/[slug]` (`200 image/png`) | `genrank.com/ko-kr/q/[slug]` |
+| `/room/[goal]` | 29,299 B | `/share/room/[goal]` (`200 image/png`) | `study` / `work` / `sleep` 기준별 목록 |
+| `/sitemap.xml`, `/robots.txt` | 동적 생성 | — | `/api/`, `/sheets/`만 제외, 전체 색인 허용 |
+
+---
+
+## 오류·지연·빈 응답 처리
+
+| 상황 | 화면 동작 |
+|---|---|
+| `GENRANK_API_KEY` 미설정 / API 장애 | 예시 데이터로 대신 보여주지 않고 안내 문구 + `다시 불러오기` + GenRank 원문 링크 표시 (`app/page.tsx`) |
+| 3초 이상 응답 지연 | `loading.tsx` 및 `실측 API 다시 확인` 버튼에서 3초 초과 지연 안내 |
+| 빈 응답 | `돌아온 조명 항목이 비어 있습니다` 안내와 재시도 버튼 |
+| `429` / `503` / 네트워크 실패 | 이전 정상 캐시가 있으면 유지(`stale: true`), 없으면 오류 안내 및 `Retry-After` 반영 |
+| 카메라 권한 거부·미지원 | 사진 외부 전송 없이 로컬 평균 밝기/색온도(McCamy 근사식)만 읽으며, 거부 시 방 밝기 프리셋 버튼으로 즉시 대체 |
+
+---
+
+## 한계
+
+- 스마트폰 카메라는 자동 노출 보정이 걸리므로 절대 조도계가 아니라 실내 밝기·색온도의 상대 추정값으로만 사용합니다.
+- 광학 사양이 아직 등록되지 않은 조명은 일반 LED 탁상 조명 기준(`40cm 520 lx · 4000K`)을 명시해 계산합니다.
+- KS A 3011 3:1 대비는 방 배경 조도와 스탠드 중심 조도 기반의 단순 모델이며 실제 책상 반사율은 반영하지 않습니다.
+
+---
+
+## 로컬 실행 및 검증
+
+```bash
+npm install
+# .env.local에 GENRANK_API_KEY=... 설정 (저장소에 커밋 금지)
+npm run dev
+
+npm run typecheck
+npm test          # Vitest 17개 단위 테스트 (광학·McCamy·3:1 대비·응답 점검·ICS·PDF·CSS)
+npm run build
+```
+
+출처: GenRank.com
