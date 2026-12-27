@@ -222,7 +222,14 @@ export async function generateDeskLightPdf(input: {
     font: fontBold,
     color: muted,
   });
-  page.drawText(input.genRankUrl, { x: mx, y: y - 14, size: 8.5, font: fontRegular, color: muted });
+  let displayUrl = input.genRankUrl;
+  try {
+    displayUrl = decodeURIComponent(input.genRankUrl);
+  } catch {
+    displayUrl = input.genRankUrl;
+  }
+  const urlLines = wrapText(displayUrl, 78);
+  page.drawText(urlLines[0].slice(0, 82), { x: mx, y: y - 14, size: 8.5, font: fontRegular, color: muted });
   page.drawText(
     "안내: 스마트폰 카메라 추정 값은 자동 노출 특성상 절대 조도계가 아닌 상대 밝기/색온도 참고치입니다.",
     { x: mx, y: y - 28, size: 8, font: fontRegular, color: muted },

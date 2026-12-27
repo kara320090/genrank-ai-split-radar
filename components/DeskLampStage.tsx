@@ -148,13 +148,13 @@ export function DeskLampStage({ evaluation, lampName }: Props) {
         <line x1="254" y1="207" x2="308" y2="216" stroke={textLineFill} strokeWidth="2" strokeOpacity="0.55" />
         <line x1="254" y1="214" x2="308" y2="222" stroke={textLineFill} strokeWidth="2" strokeOpacity="0.4" />
 
-        {/* Desk glare indicator dots if harsh */}
+        {/* Desk glare indicator badge above desk edge */}
         {verdict === "glare" && (
           <g>
-            <rect x="166" y="191" width="148" height="19" rx="4" fill="#b45309" />
+            <rect x="164" y="160" width="152" height="20" rx="4" fill="#b45309" />
             <text
               x="240"
-              y="204"
+              y="174"
               textAnchor="middle"
               fill="#fffdf8"
               fontSize="10.5"
