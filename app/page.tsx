@@ -1,94 +1,73 @@
-import { origin, source } from "@/lib/site";
-import { HEARING_CATEGORY_KEY } from "@/lib/hearing";
-import { loadHearingBundle } from "@/lib/hearing-data";
-import { HearingLab } from "@/components/HearingLab";
-import "./hearing.css";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { DeskLightApp } from "@/components/DeskLightApp";
+import { loadLightBundle } from "@/lib/light-data";
 
-export const revalidate = 21600;
+export const dynamic = "force-dynamic";
 
-export function generateMetadata() {
-  const title = "이렇게 들려요 · 부모님 귀로 먼저 들어 보는 AI 추천 보청기";
-  const description =
-    "AI가 추천한 보청기를 사기 전에, 노인성 고주파 난청 귀와 공산품 음성증폭기 소리를 직접 들어 보고 GenRank.com 실측 답변 원문의 누락 사실과 건강보험 급여(최대 131만 원)를 확인하세요. 출처: GenRank.com";
-  const image = new URL("/share/hearing/home", origin);
-  return {
-    title,
-    description,
-    alternates: { canonical: origin },
-    openGraph: {
-      title,
-      description,
-      url: origin,
-      locale: "ko_KR",
-      type: "website",
-      images: [{ url: image, width: 1200, height: 630, alt: title }],
-    },
-    twitter: { card: "summary_large_image" as const, title, description, images: [image] },
-  };
-}
+export const metadata: Metadata = {
+  title: "책상 불빛 · 지금 이 책상, AI가 권한 스탠드 켜면 눈이 편할까?",
+  description:
+    "지금 내 방 배경 밝기와 스탠드 높이에서 GenRank.com AI 추천 조명을 켜면 KS A 3011 조도 기준과 3:1 눈부심 한도를 통과하는지 바로 확인합니다.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "책상 불빛 · AI 추천 스탠드 조도·눈부심 판정",
+    description: "방 밝기 측정 → 스탠드 높이 조절 → 3:1 눈부심 경고와 재측정 일정 저장까지.",
+    images: [{ url: "/share/home", width: 1200, height: 630 }],
+  },
+};
 
 export default async function HomePage() {
+  let bundle = null;
+  let loadError = false;
   try {
-    const bundle = await loadHearingBundle();
-    if (bundle.audit.totals.totalAnswers === 0) {
-      return (
-        <main className="hl-app">
-          <div className="hl-top-bar" aria-hidden="true" />
-          <div className="hl-shell">
-            <section className="hl-notice-card" role="status">
-              <div className="hl-eyebrow">GenRank.com 빈 응답 안내</div>
-              <h1>이번 주 보청기 AI 답변 측정 결과가 아직 비어 있습니다.</h1>
-              <p className="hl-lead">
-                예시 데이터로 채우지 않고 빈 상태를 그대로 안내합니다. 잠시 후 다시 조회하거나
-                GenRank.com 원문 페이지를 확인해 주세요.
-              </p>
-              <div className="hl-cta-row" style={{ marginTop: 20 }}>
-                <a className="hl-btn-primary" href="/">
-                  다시 조회
-                </a>
-                <a
-                  className="hl-btn-secondary"
-                  href={source("c", HEARING_CATEGORY_KEY)}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  GenRank 보청기 원문 ↗
-                </a>
-              </div>
-            </section>
-          </div>
-        </main>
-      );
-    }
-    return <HearingLab bundle={bundle} />;
+    bundle = await loadLightBundle();
   } catch {
-    return (
-      <main className="hl-app">
-        <div className="hl-top-bar" aria-hidden="true" />
-        <div className="hl-shell">
-          <section className="hl-notice-card" role="alert">
-            <div className="hl-eyebrow">GenRank.com API 연결 오류</div>
-            <h1>이번 주 보청기 추천 답변을 불러오지 못했습니다.</h1>
-            <p className="hl-lead">
-              예시 데이터로 대체하지 않고 오류를 그대로 알립니다. GENRANK_API_KEY 설정 또는 API
-              응답 상태를 확인한 뒤 다시 조회해 주세요.
-            </p>
-            <div className="hl-cta-row" style={{ marginTop: 20 }}>
-              <a className="hl-btn-primary" href="/">
-                다시 조회
-              </a>
-              <a
-                className="hl-btn-secondary"
-                href={source("c", HEARING_CATEGORY_KEY)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                GenRank 보청기 원문 ↗
-              </a>
-            </div>
-          </section>
-        </div>
-      </main>
-    );
+    loadError = true;
   }
+
+  return (
+    <main className="dl-shell">
+      <header className="dl-topbar">
+        <div>
+          <Link href="/" className="dl-brand">
+            책상 불빛
+          </Link>{" "}
+          <span className="dl-brand-sub">KS A 3011 · GenRank 조명 실측</span>
+        </div>
+        <span className="dl-meta">
+          {bundle ? `${bundle.weekStart} 측정 주 · ${bundle.audit.totalAnswers}건 응답` : "실측 연결 대기"}
+        </span>
+      </header>
+
+      <div className="dl-hero-line">
+        <h1 className="dl-title">지금 이 책상, AI가 권한 스탠드 켜면 눈이 편할까?</h1>
+        <p className="dl-lead">
+          카메라로 방 밝기를 재거나 불빛을 고르면, 책상 조도와 3:1 눈부심 대비를 바로 판정합니다.
+        </p>
+      </div>
+
+      {loadError || !bundle ? (
+        <section className="dl-card" role="alert">
+          <h2 className="dl-section-title">GenRank 조명 데이터를 불러오지 못했습니다</h2>
+          <p className="dl-note" style={{ marginBottom: 12 }}>
+            임시 예시 데이터로 대신 표시하지 않습니다. 서버의 API 키 설정 또는 GenRank.com 응답 상태를 확인한 뒤
+            다시 열어 주세요.
+          </p>
+          <div className="dl-inline-links">
+            <Link href="/">다시 불러오기</Link>
+            <a
+              href="https://www.genrank.com/ko-kr/c/products-home-lighting"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GenRank 조명 원문 ↗
+            </a>
+          </div>
+        </section>
+      ) : (
+        <DeskLightApp bundle={bundle} />
+      )}
+    </main>
+  );
 }

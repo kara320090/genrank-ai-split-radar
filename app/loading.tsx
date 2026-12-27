@@ -1,41 +1,26 @@
 "use client";
+
 import { useEffect, useState } from "react";
-import "./hearing.css";
 
 export default function Loading() {
   const [slow, setSlow] = useState(false);
+
   useEffect(() => {
-    const timer = setTimeout(() => setSlow(true), 3000);
-    return () => clearTimeout(timer);
+    const t = window.setTimeout(() => setSlow(true), 3000);
+    return () => window.clearTimeout(t);
   }, []);
+
   return (
-    <main className="hl-app">
-      <div className="hl-top-bar" aria-hidden="true" />
-      <div className="hl-shell">
-        <section className="hl-notice-card" role="status">
-          <div className="hl-eyebrow">출처: GenRank.com</div>
-          <h1>
-            {slow
-              ? "응답이 늦어지고 있습니다."
-              : "GenRank.com에서 보청기 AI 답변 원문을 불러오는 중입니다."}
-          </h1>
-          <p className="hl-lead">
-            {slow
-              ? "3초 이상 지연되었습니다. 잠시 기다리거나 다시 불러오기를 눌러 주세요."
-              : "실측 답변의 고주파 설명·건강보험 급여·음성증폭기 혼입 여부를 계산하고 있습니다."}
-          </p>
-          {slow && (
-            <div className="hl-cta-row" style={{ marginTop: 18 }}>
-              <button
-                type="button"
-                className="hl-btn-primary"
-                onClick={() => window.location.reload()}
-              >
-                다시 불러오기
-              </button>
-            </div>
-          )}
-        </section>
+    <main className="dl-shell">
+      <div className="dl-card" role="status" aria-live="polite">
+        <p className="dl-section-title" style={{ marginBottom: 6 }}>
+          책상 불빛 데이터를 불러오는 중입니다…
+        </p>
+        <p className="dl-note">
+          {slow
+            ? "응답이 3초를 넘고 있습니다. GenRank.com 실측 API가 느린 상태이니 잠시만 더 기다려 주세요."
+            : "GenRank.com 조명 순위와 공부용 스탠드 질문 응답을 읽고 있습니다."}
+        </p>
       </div>
     </main>
   );

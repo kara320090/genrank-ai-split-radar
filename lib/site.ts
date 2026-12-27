@@ -26,6 +26,6 @@ export const getEntityOverviewCached = unstable_cache(
       await getSharedGenRankClient().getEntityOverview(id, "ko");
     return { mode, stale, cached, fetchedAt, data };
   },
-  ["entity-hearing-v2", "live"],
+  ["entity-light-v1", "live"],
   { revalidate: 21600 },
 );
